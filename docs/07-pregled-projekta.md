@@ -42,16 +42,6 @@ Projekt predvideva naslednje funkcionalnosti MVP:
 
 1\. Registracija in prijava uporabnikov z uporabniškimi vlogami.
 
-2\. Iskanje retro iger prek zunanje storitve IGDB.
-
-3\. Ustvarjanje in upravljanje uporabniških zbirk.
-
-4\. Dodajanje in urejanje fizičnih izvodov iger v zbirkah.
-
-5\. Ogled javnih zbirk in moderiranje neprimerne vsebine.
-
-6\. Pridobivanje okvirnih cen iz eBaya in izračun vrednosti zbirke.
-
 
 
 V repozitoriju so prisotni backend API-ji, podatkovni modeli, serializerji in pripadajoči testi za navedene funkcionalnosti.
