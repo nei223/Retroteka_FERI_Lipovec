@@ -1,0 +1,60 @@
+approval_policy = "on-request"
+default_permissions = "retroteka"
+
+[mcp_servers.openai_developer_docs]
+url = "https://developers.openai.com/mcp"
+
+[permissions.retroteka]
+extends = ":workspace"
+description = "Workspace writes with denied environment and private-key files; command network access stays off."
+
+[permissions.retroteka.filesystem]
+glob_scan_max_depth = 4
+":minimal" = "read"
+
+[permissions.retroteka.filesystem.":workspace_roots"]
+"." = "write"
+".github/workflows" = "read"
+"backend/collection/migrations" = "read"
+"backend/games/migrations" = "read"
+"backend/pricing/migrations" = "read"
+"backend/users/migrations" = "read"
+"frontend/vite.config.js" = "read"
+".env" = "deny"
+".env.example" = "deny"
+".env.*" = "deny"
+"**/.env" = "deny"
+"**/.env.*" = "deny"
+"*.pem" = "deny"
+"*.key" = "deny"
+"*.p12" = "deny"
+"*.pfx" = "deny"
+"**/*.pem" = "deny"
+"**/*.key" = "deny"
+"**/*.p12" = "deny"
+"**/*.pfx" = "deny"
+"**/id_rsa" = "deny"
+"**/id_ed25519" = "deny"
+
+[permissions.retroteka.network]
+enabled = false
+
+[[hooks.PreToolUse]]
+matcher = "^Bash$"
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = "python3 .codex/hooks/guard_command.py"
+command_windows = "python .codex\\hooks\\guard_command.py"
+timeout = 5
+statusMessage = "Checking command safety"
+
+[[hooks.PostToolUse]]
+matcher = "^apply_patch$"
+
+[[hooks.PostToolUse.hooks]]
+type = "command"
+command = "python3 .codex/hooks/lint_changed.py"
+command_windows = "python .codex\\hooks\\lint_changed.py"
+timeout = 120
+statusMessage = "Linting changed source files"

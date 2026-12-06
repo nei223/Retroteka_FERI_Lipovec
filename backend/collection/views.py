@@ -1,5 +1,5 @@
 from django.db.models import Count, Prefetch, Q
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.utils import timezone
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
@@ -9,6 +9,7 @@ from rest_framework.response import Response
 
 from pricing.services import can_refresh_price, fetch_price
 
+from .csv_export import collection_csv_filename, render_collection_csv
 from .models import Collection, CollectionItem
 from .permissions import MODERATION_ROLES, CanHideCollection, CanUnhideCollection, IsCollectionOwner, IsItemOwner
 from .serializers import (
@@ -37,11 +38,11 @@ class CollectionViewSet(
 
     def get_queryset(self):
         collections = Collection.objects.filter(user=self.request.user)
-        if self.action in ('list', 'retrieve'):
+        if self.action in ('list', 'retrieve', 'export_csv'):
             items = CollectionItem.objects.select_related('game', 'platform').order_by('game__title', 'id')
-            collections = collections.annotate(item_count=Count('items')).prefetch_related(
-                Prefetch('items', queryset=items, to_attr='items_by_title'),
-            )
+            if self.action in ('list', 'retrieve'):
+                collections = collections.annotate(item_count=Count('items'))
+            collections = collections.prefetch_related(Prefetch('items', queryset=items, to_attr='items_by_title'))
         return collections.order_by('created_at', 'id')
 
     def get_serializer_class(self):
@@ -50,6 +51,18 @@ class CollectionViewSet(
         if self.action == 'retrieve':
             return CollectionDetailSerializer
         return CollectionSerializer
+
+    @action(detail=True, methods=['get'], url_path='export-csv')
+    def export_csv(self, request, pk=None):
+        collection = self.get_object()
+        response = HttpResponse(
+            render_collection_csv(collection.items_by_title),
+            content_type='text/csv; charset=utf-8',
+        )
+        response['Content-Disposition'] = (
+            f'attachment; filename="{collection_csv_filename(collection.name)}"'
+        )
+        return response
 
 
 class ItemViewSet(

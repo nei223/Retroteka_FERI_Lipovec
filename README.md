@@ -91,3 +91,17 @@ Celotna dokumentacija je v mapi [`docs/`](docs/):
 7. [Pregled projekta](docs/07-pregled-projekta.md)
 
 Arhitekturne odločitve so zapisane kot ADR-ji (format MADR) v mapi [`docs/adr/`](docs/adr/).
+
+## Agentno programiranje
+
+Pri delu v tem repozitoriju uporabljamo **Codex CLI**. Zaženite `codex` iz korenske mape projekta; navodila za agenta so v `AGENTS.md`.
+
+Pomembne datoteke za agenta:
+
+- `AGENTS.md` – struktura projekta, preverjeni razvojni ukazi, konvencije in varnostna pravila.
+- `.agents/skills/` – ponovljivi postopki za API endpoint, frontend funkcionalnost in ADR.
+- `docs/05-uporabniske-zgodbe.md` in `docs/06-wireframes.md` – uporabniške zahteve in zaslonski osnutki.
+- `docs/adr/` – arhitekturne odločitve.
+- `docs/specs/` – specifikacije, načrti in naloge za posamezne funkcionalnosti.
+- `backend/` in `frontend/` – implementacija; testi so v `backend/tests/` in ob frontend kodi pod `frontend/src/`.
+- `.github/workflows/` – CI/CD cevovodi; spreminjajte jih samo po pravilih iz `AGENTS.md`.
