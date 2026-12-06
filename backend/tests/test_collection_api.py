@@ -1,3 +1,5 @@
+import csv
+import io
 from decimal import Decimal
 
 import pytest
@@ -10,6 +12,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from collection.models import Collection, CollectionItem, Condition, Region
+from collection.csv_export import CSV_HEADERS
 from games import search
 from games.models import Game, Platform
 
@@ -206,6 +209,156 @@ def test_list_query_count_does_not_grow_with_collections(ps2):
 
 def detail_url(collection_id):
     return f'{URL}{collection_id}/'
+
+
+def export_url(collection_id):
+    return f'{URL}{collection_id}/export-csv/'
+
+
+def test_export_csv_url_name():
+    assert reverse('collection-export-csv', args=[5]) == export_url(5)
+
+
+def test_export_csv_has_canonical_format_and_protects_text_cells(ps2):
+    collection = Collection.objects.create(user=make_user(), name='Main Shelf')
+    item = add_item(collection, ps2, '\t=SUM(1,2), žanr')
+    ps2.abbreviation = ''
+    ps2.name = ' +Play,Station 2'
+    ps2.save()
+    item.region = Region.PAL
+    item.condition = Condition.LOOSE
+    item.purchase_price = Decimal('12.50')
+    item.estimated_price = Decimal('-2.50')
+    item.notes = ' \t@SUM("one, two")\nsecond line'
+    item.save()
+
+    response = client_for(collection.user).get(export_url(collection.id))
+
+    assert response.status_code == 200
+    assert response['Content-Type'] == 'text/csv; charset=utf-8'
+    assert response['Content-Disposition'] == 'attachment; filename="main-shelf.csv"'
+    assert response.content.startswith(b'\xef\xbb\xbf')
+    decoded = response.content.decode('utf-8-sig')
+    assert decoded.startswith(','.join(CSV_HEADERS) + '\r\n')
+    [headers, row] = list(csv.reader(io.StringIO(decoded, newline='')))
+    assert tuple(headers) == CSV_HEADERS
+    assert row == [
+        "'\t=SUM(1,2), žanr",
+        "' +Play,Station 2",
+        'pal',
+        'loose',
+        '12.50',
+        "' \t@SUM(\"one, two\")\nsecond line",
+        '-2.50',
+    ]
+
+
+def test_export_csv_empty_collection_contains_only_header():
+    collection = Collection.objects.create(user=make_user(), name='Prazna')
+
+    response = client_for(collection.user).get(export_url(collection.id))
+
+    assert response.status_code == 200
+    assert response.content == b'\xef\xbb\xbf' + ','.join(CSV_HEADERS).encode() + b'\r\n'
+
+
+def test_export_csv_keeps_duplicate_items_as_separate_rows(ps2):
+    collection = Collection.objects.create(user=make_user(), name='Duplicates')
+    add_item(collection, ps2, 'Gran Turismo 4')
+    add_item(collection, ps2, 'Gran Turismo 4')
+
+    response = client_for(collection.user).get(export_url(collection.id))
+    rows = list(csv.reader(io.StringIO(response.content.decode('utf-8-sig'), newline='')))
+
+    assert response.status_code == 200
+    assert len(rows) == 3
+    assert rows[1][0] == rows[2][0] == 'Gran Turismo 4'
+
+
+def test_export_csv_orders_all_items_deterministically(ps2):
+    collection = Collection.objects.create(user=make_user(), name='Sorted')
+    first_copy = add_item(collection, ps2, 'Metroid Prime')
+    first_copy.notes = 'first copy'
+    first_copy.save()
+    second_copy = add_item(collection, ps2, 'Metroid Prime')
+    second_copy.notes = 'second copy'
+    second_copy.save()
+    add_item(collection, ps2, 'Zelda')
+
+    response = client_for(collection.user).get(export_url(collection.id))
+    rows = list(csv.reader(io.StringIO(response.content.decode('utf-8-sig'), newline='')))
+
+    assert response.status_code == 200
+    assert [(row[0], row[5]) for row in rows[1:]] == [
+        ('Metroid Prime', 'first copy'),
+        ('Metroid Prime', 'second copy'),
+        ('Zelda', ''),
+    ]
+
+
+def test_export_csv_contains_only_the_requested_collection(ps2):
+    user = make_user()
+    collection = Collection.objects.create(user=user, name='Selected')
+    other_collection = Collection.objects.create(user=user, name='Other')
+    add_item(collection, ps2, 'Selected game')
+    add_item(other_collection, ps2, 'Unrelated game')
+
+    response = client_for(user).get(export_url(collection.id))
+    rows = list(csv.reader(io.StringIO(response.content.decode('utf-8-sig'), newline='')))
+
+    assert response.status_code == 200
+    assert [row[0] for row in rows[1:]] == ['Selected game']
+
+
+@pytest.mark.parametrize('role', [User.Role.COLLECTOR, User.Role.MODERATOR, User.Role.ADMIN])
+def test_other_users_cannot_export_collection(role):
+    collection = Collection.objects.create(user=make_user('ana'), name='Private shelf')
+
+    response = client_for(make_user(role=role)).get(export_url(collection.id))
+
+    assert response.status_code == 404
+
+
+def test_guest_cannot_export_collection():
+    collection = Collection.objects.create(user=make_user(), name='Private shelf')
+
+    assert APIClient().get(export_url(collection.id)).status_code == 401
+
+
+def test_missing_collection_cannot_be_exported():
+    assert client_for(make_user()).get(export_url(99999)).status_code == 404
+
+
+def test_export_query_count_does_not_grow_with_items(ps2):
+    collection = Collection.objects.create(user=make_user(), name='Many items')
+    client = client_for(collection.user)
+
+    def queries():
+        with CaptureQueriesContext(connection) as context:
+            assert client.get(export_url(collection.id)).status_code == 200
+        return len(context)
+
+    add_item(collection, ps2, 'Game 1')
+    one_item = queries()
+    for number in range(2, 8):
+        add_item(collection, ps2, f'Game {number}')
+    assert queries() == one_item
+
+
+def test_export_does_not_change_item_or_price_history(ps2, igdb_fails):
+    collection = Collection.objects.create(user=make_user(), name='Read only')
+    item = add_item(collection, ps2, 'Gran Turismo 4')
+    item.purchase_price = Decimal('15.00')
+    item.estimated_price = Decimal('20.00')
+    item.save()
+    before = (item.purchase_price, item.estimated_price, item.price_checked_at, item.price_checks.count())
+
+    response = client_for(collection.user).get(export_url(collection.id))
+
+    item.refresh_from_db()
+    after = (item.purchase_price, item.estimated_price, item.price_checked_at, item.price_checks.count())
+    assert response.status_code == 200
+    assert after == before
 
 
 def test_detail_url_name():

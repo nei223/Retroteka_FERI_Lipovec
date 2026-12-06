@@ -6,12 +6,61 @@ import CollectionItems from '../components/CollectionItems'
 import DeleteCollectionDialog from '../components/DeleteCollectionDialog'
 import EditCollectionDialog from '../components/EditCollectionDialog'
 
+function fallbackCsvFilename(collectionName) {
+  const slug = collectionName
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+
+  return `${slug || 'collection'}.csv`
+}
+
+function hasUnsafeFilenameCharacters(filename) {
+  return (
+    filename.includes('/') ||
+    filename.includes('\\') ||
+    [...filename].some((character) => {
+      const code = character.charCodeAt(0)
+      return code < 0x20 || code === 0x7f
+    })
+  )
+}
+
+function responseCsvFilename(response, collectionName) {
+  const headers = response.headers ?? {}
+  const disposition = headers['content-disposition'] ?? headers.get?.('content-disposition') ?? ''
+  const encoded = disposition.match(/filename\*\s*=\s*UTF-8''([^;]+)/i)
+  const regular = disposition.match(/filename\s*=\s*(?:"([^"]+)"|([^;]+))/i)
+  let filename = encoded?.[1]?.trim() ?? regular?.[1] ?? regular?.[2]?.trim()
+
+  if (encoded && filename) {
+    try {
+      filename = decodeURIComponent(filename.replace(/^"|"$/g, ''))
+    } catch {
+      filename = null
+    }
+  }
+
+  if (
+    !filename ||
+    hasUnsafeFilenameCharacters(filename) ||
+    !/^[a-z0-9][a-z0-9._-]*\.csv$/i.test(filename)
+  ) {
+    return fallbackCsvFilename(collectionName)
+  }
+  return filename
+}
+
 export default function CollectionPage() {
   const { id } = useParams()
   const [collection, setCollection] = useState(null)
   const [status, setStatus] = useState('loading')
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [exportFailed, setExportFailed] = useState(false)
   const navigate = useNavigate()
 
   const loadCollection = useCallback(async () => {
@@ -32,6 +81,29 @@ export default function CollectionPage() {
   function handleSaved(saved) {
     setCollection({ ...collection, ...saved })
     setEditing(false)
+  }
+
+  async function handleExport() {
+    setExporting(true)
+    setExportFailed(false)
+    let objectUrl
+    let link
+
+    try {
+      const response = await client.get(`/collections/${id}/export-csv/`, { responseType: 'blob' })
+      objectUrl = URL.createObjectURL(response.data)
+      link = document.createElement('a')
+      link.href = objectUrl
+      link.download = responseCsvFilename(response, collection.name)
+      document.body.append(link)
+      link.click()
+    } catch {
+      setExportFailed(true)
+    } finally {
+      link?.remove()
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+      setExporting(false)
+    }
   }
 
   if (status === 'loading') {
@@ -92,6 +164,14 @@ export default function CollectionPage() {
           >
             Delete
           </button>
+          <button
+            type="button"
+            onClick={handleExport}
+            disabled={exporting}
+            className="rounded-md border border-gray-300 bg-white px-4 py-2 font-medium hover:bg-gray-100 disabled:cursor-wait disabled:opacity-60"
+          >
+            {exporting ? 'Exporting…' : 'Export CSV'}
+          </button>
           <Link
             to="/"
             className="rounded-md bg-gray-800 px-4 py-2 font-medium whitespace-nowrap text-white hover:bg-gray-700"
@@ -100,6 +180,12 @@ export default function CollectionPage() {
           </Link>
         </div>
       </div>
+
+      {exportFailed && (
+        <p role="alert" className="mb-4 rounded-md border border-dashed border-gray-500 p-3">
+          Could not export this collection. Try again.
+        </p>
+      )}
 
       {collection.items.length > 0 ? (
         <CollectionItems items={collection.items} />
