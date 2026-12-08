@@ -58,3 +58,9 @@ command = "python3 .codex/hooks/lint_changed.py"
 command_windows = "python .codex\\hooks\\lint_changed.py"
 timeout = 120
 statusMessage = "Linting changed source files"
+
+[mcp_servers.retroteka]
+command = 'node'
+args = ['mcp-server/node_modules/tsx/dist/cli.mjs', 'mcp-server/src/index.ts']
+env_vars = ['RETROTEKA_API_URL', 'RETROTEKA_USERNAME', 'RETROTEKA_PASSWORD']
+

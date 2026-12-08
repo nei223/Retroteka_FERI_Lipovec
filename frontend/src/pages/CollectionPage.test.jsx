@@ -50,6 +50,19 @@ describe('CollectionPage CSV export', () => {
     expect(screen.getByRole('button', { name: 'Export CSV' })).toBeEnabled()
   })
 
+  it('opens the CSV importer for the current collection', async () => {
+    const user = userEvent.setup()
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      configurable: true,
+      value: function showModal() { this.setAttribute('open', '') },
+    })
+    await renderCollectionPage()
+
+    await user.click(screen.getByRole('button', { name: 'Import CSV' }))
+
+    expect(screen.getByRole('heading', { name: 'Import CSV to Main Shelf' })).toBeInTheDocument()
+  })
+
   it('requests a blob and downloads it using the server filename', async () => {
     const user = userEvent.setup()
     const createObjectURL = vi.fn(() => 'blob:csv-export')
