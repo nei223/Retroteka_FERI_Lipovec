@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-The project documents US-22 but does not yet implement CSV import/export. This specification establishes the canonical export format and the compatibility contract for the future US-21 importer. The format below is a new agreed contract, not a claim that a CSV format already exists.
+US-22 export and US-21 import are implemented. This specification records their shared canonical CSV format and compatibility contract. The format below was an agreed contract before implementation, not a claim that an earlier CSV format existed.
 
 ## User story
 
@@ -19,7 +19,7 @@ These are the four criteria recorded in `docs/05-uporabniske-zgodbe.md`:
 
 ## Canonical CSV format
 
-The following decisions are canonical and must be used by the exporter, the future US-21 template/importer, and their tests.
+The following decisions are canonical and are used by the exporter, the US-21 importer, and their tests. The downloadable US-21 template contains the six import fields; the importer also accepts the export-only `estimated_price` column.
 
 | Order | Header | Cell value |
 | --- | --- | --- |
@@ -51,18 +51,19 @@ These decisions normalize the existing US-21 prose field names into the exact he
 - Export rows come from the requested collection's stored `CollectionItem` records and cached game/platform data. Export must not call IGDB/eBay, change data, or create price history.
 - The exported filename is derived from the collection name and ends in `.csv` (example: `Main Shelf` → `main-shelf.csv`). The server returns it as an attachment.
 - An empty collection remains downloadable as a header-only file.
-- The importer must explicitly allow the `estimated_price` header as the export's additional column. It may validate that a populated value is syntactically a decimal, but **must ignore the value when creating/updating items**. It must not use CSV data to change `CollectionItem.estimated_price` or create a price check. Ordinary US-21 files without this column remain valid.
+- The importer explicitly allows the `estimated_price` header as the export's additional column and ignores its value when creating items. It does not use CSV data to change `CollectionItem.estimated_price` or create a price check. Ordinary US-21 files without this column remain valid.
+- After confirmed rows are saved, estimated prices are looked up separately through the existing US-13 pricing flow; those prices come from eBay, not from `estimated_price` cells in the uploaded file. A pricing lookup failure does not invalidate the imported row.
 - The importer must recognize the seven-column exported file and not classify an otherwise valid row as invalid merely because it contains `estimated_price`.
 
 ## Game matching and round-trip limit
 
-The agreed headers contain `title`, not a stable game identifier. Exact identification of a game among distinct games sharing the same title is therefore **not guaranteed**. The future importer must apply US-21's matching behavior: report multiple matches and let the collector choose, rather than silently selecting the wrong game or marking a syntactically valid row invalid. US-22 round-trip means an exported row can be parsed and reaches the normal found/multiple-match resolution flow without invalid-row status; it does not promise automatic, identity-preserving re-import for ambiguous titles. Adding an identifier column would require an explicit change to the agreed format and user stories.
+The agreed headers contain `title`, not a stable game identifier. Exact identification of a game among distinct games sharing the same title is therefore **not guaranteed**. The importer applies US-21's matching behavior: report multiple matches and let the collector choose, rather than silently selecting the wrong game or marking a syntactically valid row invalid. US-22 round-trip means an exported row can be parsed and reaches the normal found/multiple-match resolution flow without invalid-row status; it does not promise automatic, identity-preserving re-import for ambiguous titles. Adding an identifier column would require an explicit change to the agreed format and user stories.
 
 ## CSV formula-injection protection
 
 CSV quoting alone does not prevent spreadsheet software from evaluating text beginning with formula markers. Protect **text cells only** (title, platform, region, condition, and notes) when their first non-whitespace/control character is `=`, `+`, `-`, or `@`. Price columns are numeric values and must not receive text-prefix protection; their decimal serialization remains unchanged.
 
-**Canonical protection rule:** prefix risky text with an apostrophe (`'`) so spreadsheet applications treat it as text. To keep literal leading apostrophes distinguishable for the future importer, double a text cell's first apostrophe when it is already present. The future importer should reverse this protection encoding for text values: remove one apostrophe from a doubled leading apostrophe, or remove the protection apostrophe when it precedes a formula-risk value (possibly after leading whitespace/control characters). It must do so only for text columns. This makes the exported text usable in spreadsheets and preserves the source text on import when the canonical escaping rule is followed.
+**Canonical protection rule:** prefix risky text with an apostrophe (`'`) so spreadsheet applications treat it as text. To keep literal leading apostrophes distinguishable in the importer, double a text cell's first apostrophe when it is already present. The importer reverses this protection encoding for text values: remove one apostrophe from a doubled leading apostrophe, or remove the protection apostrophe when it precedes a formula-risk value (possibly after leading whitespace/control characters). It does so only for text columns. This makes the exported text usable in spreadsheets and preserves the source text on import when the canonical escaping rule is followed.
 
 Tests must cover formula markers after leading whitespace/control characters, literal leading apostrophes, and numeric values. If an importer implementation cannot reverse the specified encoding, that is a compatibility defect to resolve before claiming round-trip support.
 
@@ -82,11 +83,11 @@ Tests must cover formula markers after leading whitespace/control characters, li
 
 ## US-21 compatibility
 
-The future US-21 template/importer must adopt the exact seven-column export headers and order above, with `estimated_price` explicitly allowed as an optional export-only column. US-21's ordinary six-column input remains accepted. The importer must ignore estimated price for persistence, accept UTF-8 BOM, parse comma-delimited CSV with CRLF, model codes, platform abbreviation/name, blank prices, escaped multiline text, and the formula protection encoding. It must preserve duplicate rows as separate import candidates. Ambiguous titles follow the multiple-match selection flow; exact identity is not guaranteed.
+The US-21 importer accepts the exact seven-column export headers and order above, with `estimated_price` explicitly allowed as an optional export-only column. Its downloadable template contains the six ordinary import columns, and ordinary six-column input remains accepted. The importer ignores estimated price for persistence, accepts UTF-8 BOM, parses comma or semicolon delimiters and CRLF, model codes, platform abbreviation/name, blank prices, escaped multiline text, and the formula protection encoding. It preserves duplicate rows as separate import candidates. Ambiguous titles follow the multiple-match selection flow; exact identity is not guaranteed.
 
-US-21 currently sets a 2 MB upload limit while US-22 has no export-size limit. Do not impose that limit on export implicitly. To ensure the round-trip criterion for files produced by this exporter, the future importer must either allow valid exports above 2 MB or a product limit must be agreed that also constrains export. The importer already needs to accept both comma and semicolon separators per US-21; exported files always use comma.
+US-21 rejects uploads above 2 MB as required by its acceptance criteria, while US-22 has no export-size limit. Therefore an export larger than 2 MB cannot currently be re-imported; the round-trip criterion is guaranteed only for exports within the US-21 upload limit. Resolving this size-boundary conflict requires a product decision. The importer accepts both comma and semicolon separators per US-21; exported files always use comma.
 
-When the importer exists, an integration/contract test must feed representative exports through its actual parser and assert no rows are invalid solely due to the export format or `estimated_price` column. Parser acceptance does not remove the need for user selection where titles are ambiguous.
+Integration/contract tests feed representative exports through the actual importer and assert no rows are invalid solely due to the export format or `estimated_price` column. Parser acceptance does not remove the need for user selection where titles are ambiguous.
 
 ## Out of scope
 

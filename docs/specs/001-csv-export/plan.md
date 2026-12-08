@@ -4,7 +4,7 @@
 
 The backend is Django REST Framework. `CollectionViewSet` in `backend/collection/views.py` is owner-scoped and uses `IsCollectionOwner`; routes are registered by `backend/collection/urls.py` under `/api/`. Collection items store region, condition, purchase/estimated price, notes, and foreign keys to cached games/platforms. The React detail page is `frontend/src/pages/CollectionPage.jsx`; `frontend/src/api/client.js` supplies the authenticated Axios client.
 
-No CSV endpoint, exporter, importer, or CSV page control currently exists. Implement US-22 additively, following the canonical format and formula-protection rule in `spec.md`.
+The repository now has the US-22 exporter and the US-21 importer. The US-22 plan below records the export-side implementation; the importer is a separate feature that follows the shared contract in `spec.md`.
 
 ## Proposed backend implementation
 
@@ -26,9 +26,9 @@ No CSV endpoint, exporter, importer, or CSV page control currently exists. Imple
 - Other methods: unsupported (405).
 - No schema or model changes are required.
 
-## Future US-21 importer contract
+## US-21 importer contract
 
-The importer is outside this implementation, but its compatibility requirements are fixed: it must accept the canonical seven headers (the first six also form the ordinary import template), accept `estimated_price` as an optional export-only extension, and ignore that column for persistence and price-history purposes. It must parse UTF-8 BOM, comma delimiter, CRLF, model region/condition codes, platform abbreviation/name, blank prices, duplicate rows and the formula-protection encoding. An export above the existing 2 MB US-21 upload limit must not fail the US-22 round-trip criterion solely due to size; reconcile the importer limit when US-21 is implemented. Title-only matching cannot guarantee exact selection when multiple games share a title, so those rows enter the documented multiple-match flow instead of being called invalid.
+The importer accepts the canonical seven headers (the first six form the downloadable template), allows `estimated_price` as an optional export-only extension, and ignores that column for persistence and price-history purposes. It parses UTF-8 BOM, comma or semicolon delimiter, CRLF, model region/condition codes, platform abbreviation/name, blank prices, duplicate rows and the formula-protection encoding. After confirmed rows are saved, it uses the existing US-13 `fetch_price` flow independently of the CSV values. The 2 MB US-21 upload limit means an export larger than that limit cannot currently be re-imported; the round-trip criterion is limited to exports within the upload cap unless a product decision changes one of the limits. Title-only matching cannot guarantee exact selection when multiple games share a title, so those rows enter the documented multiple-match flow instead of being called invalid.
 
 ## Frontend integration
 
@@ -47,7 +47,7 @@ Backend tests should cover exact headers/order, comma delimiter, UTF-8 BOM, CRLF
 
 Frontend tests should mock the API client and browser download primitives to verify the action, blob request, filename handling/fallback, object URL cleanup, empty-collection availability, and failure behavior without starting a download on error.
 
-When US-21 is implemented, add an integration/contract test through its actual parser. Verify the extra `estimated_price` header is accepted but ignored for database updates, the exporter-specific formula encoding is reversed for text, duplicate items remain distinct, and valid rows with ambiguous titles enter the selection flow. Export-only tests cannot prove the round-trip acceptance criterion before that importer exists.
+The US-21 integration/contract tests feed exported CSV through the actual importer. They verify the extra `estimated_price` header is accepted but ignored for database updates, the exporter-specific formula encoding is reversed for text, duplicate items remain distinct, and valid rows with ambiguous titles enter the selection flow.
 
 ## Minimum required changes
 

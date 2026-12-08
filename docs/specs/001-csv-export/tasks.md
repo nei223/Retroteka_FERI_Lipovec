@@ -36,7 +36,7 @@ This task list follows the canonical format and decisions in `spec.md`. The impl
   - Completion: cover owner success, anonymous/non-owner denial and not-found behavior, response metadata/filename, no cross-collection leakage, bounded related-object queries, no external calls and no data mutation.
 - [x] **T4 — Frontend download tests.**
   - Completion: cover button availability for empty/non-empty collections, blob request, server filename/fallback, object URL cleanup, and failure handling.
-- [ ] **T5 — US-21 importer contract tests (when importer exists).**
-  - Completion: exported file parses with no invalid rows caused by headers/encoding/escaping; `estimated_price` is accepted but ignored for persistence; duplicate rows remain distinct; ambiguous title matches use selection flow, since exact identity is not guaranteed.
+- [x] **T5 — Verify the US-21 importer contract.**
+  - Completion: tests send exporter output through the importer; `estimated_price` is accepted but ignored for persistence; formula-protected text is restored; duplicate rows remain distinct; ambiguous title matches require selection, since exact identity is not guaranteed.
 - [x] **T6 — Run existing project checks.**
   - Completion: backend/frontend tests, Ruff, ESLint, and frontend build pass. No CI/workflow, dependency, migration, or Vite configuration change is introduced.

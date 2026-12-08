@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import client from '../api/client'
 import { VisibilityLabel } from '../components/CollectionCard'
 import CollectionItems from '../components/CollectionItems'
+import CsvImportDialog from '../components/CsvImportDialog'
 import DeleteCollectionDialog from '../components/DeleteCollectionDialog'
 import EditCollectionDialog from '../components/EditCollectionDialog'
 
@@ -61,6 +62,7 @@ export default function CollectionPage() {
   const [deleting, setDeleting] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [exportFailed, setExportFailed] = useState(false)
+  const [importing, setImporting] = useState(false)
   const navigate = useNavigate()
 
   const loadCollection = useCallback(async () => {
@@ -172,6 +174,13 @@ export default function CollectionPage() {
           >
             {exporting ? 'Exporting…' : 'Export CSV'}
           </button>
+          <button
+            type="button"
+            onClick={() => setImporting(true)}
+            className="rounded-md border border-gray-300 bg-white px-4 py-2 font-medium hover:bg-gray-100"
+          >
+            Import CSV
+          </button>
           <Link
             to="/"
             className="rounded-md bg-gray-800 px-4 py-2 font-medium whitespace-nowrap text-white hover:bg-gray-700"
@@ -200,6 +209,14 @@ export default function CollectionPage() {
 
       {editing && (
         <EditCollectionDialog collection={collection} onClose={() => setEditing(false)} onSaved={handleSaved} />
+      )}
+
+      {importing && (
+        <CsvImportDialog
+          collection={collection}
+          onClose={() => setImporting(false)}
+          onImported={loadCollection}
+        />
       )}
 
       {deleting && (

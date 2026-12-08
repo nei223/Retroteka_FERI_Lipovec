@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.db.models import Count, Prefetch, Q
 from django.http import Http404, HttpResponse
 from django.utils import timezone
@@ -8,8 +9,10 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from pricing.services import can_refresh_price, fetch_price
+from games.models import GameRelease
 
 from .csv_export import collection_csv_filename, render_collection_csv
+from .csv_import import CSVImportError, csv_template, import_values, parse_resolutions, parse_upload, prepare_preview
 from .models import Collection, CollectionItem
 from .permissions import MODERATION_ROLES, CanHideCollection, CanUnhideCollection, IsCollectionOwner, IsItemOwner
 from .serializers import (
@@ -63,6 +66,72 @@ class CollectionViewSet(
             f'attachment; filename="{collection_csv_filename(collection.name)}"'
         )
         return response
+
+    @action(detail=False, methods=['get'], url_path='csv-import-template')
+    def csv_import_template(self, request):
+        response = HttpResponse(csv_template(), content_type='text/csv; charset=utf-8')
+        response['Content-Disposition'] = 'attachment; filename="collection-import-template.csv"'
+        return response
+
+    @action(detail=True, methods=['post'], url_path='csv-import-preview')
+    def csv_import_preview(self, request, pk=None):
+        collection = self.get_object()
+        try:
+            rows, counts = prepare_preview(parse_upload(request.FILES.get('file')))
+        except CSVImportError as error:
+            raise ValidationError({'file': [str(error)]}) from error
+        return Response({'collection': collection.id, 'rows': rows, 'counts': counts})
+
+    @action(detail=True, methods=['post'], url_path='csv-import')
+    def csv_import(self, request, pk=None):
+        collection = self.get_object()
+        try:
+            source_rows = parse_upload(request.FILES.get('file'))
+            rows, _ = prepare_preview(source_rows)
+            resolutions = parse_resolutions(request.data.get('resolutions'))
+        except CSVImportError as error:
+            raise ValidationError({'file': [str(error)]}) from error
+
+        selected_rows = []
+        for row in rows:
+            if row['status'] == 'invalid':
+                continue
+            selected_id = row.get('game_id')
+            if row['status'] == 'multiple matches':
+                selected_id = resolutions.get(row['row_number'])
+                candidate_ids = {game['id'] for game in row['candidates']}
+                if selected_id not in candidate_ids:
+                    selected_id = None
+            elif row['status'] == 'not found':
+                selected_id = resolutions.get(row['row_number'])
+            if selected_id is None:
+                continue
+            selected_rows.append((row, selected_id))
+
+        selected_game_ids = {game_id for _, game_id in selected_rows}
+        selected_platform_ids = {row['platform_id'] for row, _ in selected_rows}
+        releases = GameRelease.objects.filter(
+            game_id__in=selected_game_ids,
+            platform_id__in=selected_platform_ids,
+            platform__is_supported=True,
+        ).select_related('game')
+        games_by_release = {(release.game_id, release.platform_id): release.game for release in releases}
+        games_to_import = [
+            (row, games_by_release[(game_id, row['platform_id'])])
+            for row, game_id in selected_rows
+            if (game_id, row['platform_id']) in games_by_release
+        ]
+
+        with transaction.atomic():
+            items = []
+            for row, game in games_to_import:
+                values = import_values(row, game)
+                items.append(CollectionItem(collection=collection, **values))
+            CollectionItem.objects.bulk_create(items)
+        for item in items:
+            fetch_price(item)
+        imported = len(games_to_import)
+        return Response({'imported': imported, 'skipped': len(rows) - imported})
 
 
 class ItemViewSet(
