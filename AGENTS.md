@@ -14,7 +14,7 @@ Backend applications:
 ## 2. Project structure
 
 - `backend/` — Django project, application code, settings, and Python dependency files.
-- `backend/tests/` — pytest backend tests and shared fixtures.@
+- `backend/tests/` — pytest backend tests and shared fixtures.
 - `frontend/` — React/Vite application, source, npm scripts, and frontend tests under `src/`.
 - `docs/` — project overview, requirements, data model, architecture, user stories, wireframes, ADRs, and feature specifications.
 - `.github/workflows/` — GitHub Actions CI/CD workflows.
