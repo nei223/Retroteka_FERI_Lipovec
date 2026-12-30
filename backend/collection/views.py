@@ -45,7 +45,7 @@ class CollectionViewSet(
         if self.action in ('list', 'retrieve', 'export_csv'):
             items = CollectionItem.objects.select_related('game', 'platform').order_by('game__title', 'id')
             if self.action in ('list', 'retrieve'):
-                collections = collections.annotate(item_count=Count('items'))
+                collections = collection_totals(collections.annotate(item_count=Count('items')))
             collections = collections.prefetch_related(Prefetch('items', queryset=items, to_attr='items_by_title'))
         return collections.order_by('created_at', 'id')
 
