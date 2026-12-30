@@ -6,7 +6,7 @@ from django.db.models import Count, Prefetch
 from django.utils import timezone
 
 from collection.models import Collection, CollectionItem
-from collection.serializers import PublicCollectionDetailSerializer, PublicCollectionSerializer
+from collection.serializers import PublicCollectionDetailSerializer, PublicCollectionSerializer, collection_totals
 from games.models import Game, Platform
 
 pytestmark = pytest.mark.django_db
@@ -25,7 +25,7 @@ def collection():
         purchase_price=Decimal('12.00'), notes='Kupljeno na sejmu',
     )
     items = CollectionItem.objects.select_related('game', 'platform').order_by('game__title', 'id')
-    return Collection.objects.annotate(item_count=Count('items')).prefetch_related(
+    return collection_totals(Collection.objects.annotate(item_count=Count('items')), include_purchase=False).prefetch_related(
         Prefetch('items', queryset=items, to_attr='items_by_title'),
     ).get(pk=collection.pk)
 

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import client from '../api/client'
 import { VisibilityLabel } from '../components/CollectionCard'
 import CollectionItems from '../components/CollectionItems'
+import CollectionValue from '../components/CollectionValue'
 import DeleteCollectionDialog from '../components/DeleteCollectionDialog'
 import EditCollectionDialog from '../components/EditCollectionDialog'
 
@@ -100,6 +101,10 @@ export default function CollectionPage() {
           </Link>
         </div>
       </div>
+
+      <section aria-label="Collection value" className="mb-6 rounded-lg border border-gray-300 bg-white p-5">
+        <CollectionValue collection={collection} showPurchase />
+      </section>
 
       {collection.items.length > 0 ? (
         <CollectionItems items={collection.items} />

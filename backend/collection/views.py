@@ -19,6 +19,7 @@ from .serializers import (
     ItemSerializer,
     PublicCollectionDetailSerializer,
     PublicCollectionSerializer,
+    collection_totals,
 )
 
 PUBLIC_PAGE_SIZE = 20
@@ -39,7 +40,7 @@ class CollectionViewSet(
         collections = Collection.objects.filter(user=self.request.user)
         if self.action in ('list', 'retrieve'):
             items = CollectionItem.objects.select_related('game', 'platform').order_by('game__title', 'id')
-            collections = collections.annotate(item_count=Count('items')).prefetch_related(
+            collections = collection_totals(collections.annotate(item_count=Count('items'))).prefetch_related(
                 Prefetch('items', queryset=items, to_attr='items_by_title'),
             )
         return collections.order_by('created_at', 'id')
@@ -104,7 +105,10 @@ class PublicCollectionViewSet(viewsets.ReadOnlyModelViewSet):
             collections = collections.filter(Q(is_public=True) | Q(is_hidden=True))
         else:
             collections = collections.filter(is_public=True, is_hidden=False)
-        collections = collections.select_related('user').annotate(item_count=Count('items'))
+        collections = collection_totals(
+            collections.select_related('user').annotate(item_count=Count('items')),
+            include_purchase=False,
+        )
         if self.action == 'retrieve':
             items = CollectionItem.objects.select_related('game', 'platform').order_by('game__title', 'id')
             collections = collections.prefetch_related(Prefetch('items', queryset=items, to_attr='items_by_title'))

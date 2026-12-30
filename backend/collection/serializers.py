@@ -1,4 +1,8 @@
+from decimal import Decimal
+
 from django.db import IntegrityError, transaction
+from django.db.models import Count, DecimalField, Q, Sum, Value
+from django.db.models.functions import Coalesce
 from rest_framework import serializers
 
 from games.models import Game, GameRelease, Platform
@@ -13,6 +17,22 @@ NOT_OWN_COLLECTION = 'Select one of your collections.'
 NOT_RELEASED_ON_PLATFORM = 'Select a platform the game was released on.'
 UNKNOWN_GAME = 'Select a game from the search results.'
 PRICE_FIELDS = ('platform', 'region', 'condition')
+
+
+def collection_totals(queryset, include_purchase=True):
+    totals = {
+        'estimated_value': Coalesce(
+            Sum('items__estimated_price'), Value(Decimal('0.00')),
+            output_field=DecimalField(max_digits=12, decimal_places=2),
+        ),
+        'items_without_price': Count('items', filter=Q(items__estimated_price__isnull=True)),
+    }
+    if include_purchase:
+        totals['purchase_total'] = Coalesce(
+            Sum('items__purchase_price'), Value(Decimal('0.00')),
+            output_field=DecimalField(max_digits=12, decimal_places=2),
+        )
+    return queryset.annotate(**totals)
 
 
 def required(field):
@@ -58,9 +78,14 @@ class CollectionSerializer(serializers.ModelSerializer):
 class CollectionListSerializer(CollectionSerializer):
     item_count = serializers.IntegerField(read_only=True)
     covers = serializers.SerializerMethodField()
+    estimated_value = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    purchase_total = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    items_without_price = serializers.IntegerField(read_only=True)
 
     class Meta(CollectionSerializer.Meta):
-        fields = CollectionSerializer.Meta.fields + ['item_count', 'covers']
+        fields = CollectionSerializer.Meta.fields + [
+            'item_count', 'covers', 'estimated_value', 'purchase_total', 'items_without_price',
+        ]
 
     def get_covers(self, collection):
         return [item.game.cover_url for item in collection.items_by_title[:5]]
@@ -95,9 +120,14 @@ class CollectionItemSerializer(serializers.ModelSerializer):
 class CollectionDetailSerializer(CollectionSerializer):
     item_count = serializers.IntegerField(read_only=True)
     items = CollectionItemSerializer(source='items_by_title', many=True, read_only=True)
+    estimated_value = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    purchase_total = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    items_without_price = serializers.IntegerField(read_only=True)
 
     class Meta(CollectionSerializer.Meta):
-        fields = CollectionSerializer.Meta.fields + ['item_count', 'items']
+        fields = CollectionSerializer.Meta.fields + [
+            'item_count', 'items', 'estimated_value', 'purchase_total', 'items_without_price',
+        ]
 
 
 class ItemSerializer(serializers.ModelSerializer):
@@ -223,10 +253,15 @@ class PublicItemSerializer(serializers.ModelSerializer):
 class PublicCollectionSerializer(serializers.ModelSerializer):
     owner = serializers.CharField(source='user.username', read_only=True)
     item_count = serializers.IntegerField(read_only=True)
+    estimated_value = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    items_without_price = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = Collection
-        fields = ['id', 'name', 'description', 'owner', 'item_count', 'is_hidden', 'created_at']
+        fields = [
+            'id', 'name', 'description', 'owner', 'item_count', 'estimated_value', 'items_without_price',
+            'is_hidden', 'created_at',
+        ]
         read_only_fields = fields
 
 

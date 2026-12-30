@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 import client from '../api/client'
 import { VisibilityLabel } from '../components/CollectionCard'
 import { estimatedPrice } from '../components/CollectionItems'
+import CollectionValue from '../components/CollectionValue'
 import ModeratorBar from '../components/ModeratorBar'
 import { useAuth } from '../context/AuthContext'
 
@@ -122,6 +123,10 @@ export default function PublicCollectionPage() {
         </div>
         <p className="text-gray-500 sm:pt-4">Purchase prices and notes are private to the owner</p>
       </div>
+
+      <section aria-label="Collection value" className="mb-6 rounded-lg border border-gray-300 bg-white p-5">
+        <CollectionValue collection={collection} />
+      </section>
 
       {collection.items.length > 0 ? (
         <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
