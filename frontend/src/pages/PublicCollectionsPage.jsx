@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import client from '../api/client'
 import { VisibilityLabel } from '../components/CollectionCard'
 import Pagination from '../components/Pagination'
+import { formatEuro } from '../components/CollectionItems'
 
 export default function PublicCollectionsPage() {
   const [result, setResult] = useState(null)
@@ -70,6 +71,8 @@ export default function PublicCollectionsPage() {
                   <div className="shrink-0 text-right">
                     <p className="text-xs font-semibold tracking-wide text-gray-600 uppercase">Items</p>
                     <p className="text-xl font-semibold">{collection.item_count}</p>
+                    <p className="mt-2 text-sm font-medium">{formatEuro(collection.estimated_value)}</p>
+                    <p className="text-xs text-gray-500">{collection.items_without_price} without a price</p>
                   </div>
                   <span aria-hidden="true" className="shrink-0 text-2xl text-gray-400">
                     ›

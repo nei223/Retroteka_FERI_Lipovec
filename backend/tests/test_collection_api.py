@@ -148,6 +148,7 @@ def test_list_item_fields_count_and_visibility(ps2):
     assert data == {
         'id': collection.id, 'name': 'PS2', 'description': '', 'is_public': True, 'is_hidden': False,
         'created_at': data['created_at'], 'item_count': 1, 'covers': ['https://images.igdb.com/gt4.jpg'],
+        'estimated_value': '0.00', 'purchase_total': '0.00', 'items_without_price': 1,
     }
 
 
@@ -173,6 +174,24 @@ def test_empty_collection_has_no_items_or_covers():
     Collection.objects.create(user=user, name='Prazna')
     [data] = list_collections(user).data
     assert (data['item_count'], data['covers']) == (0, [])
+    assert (data['estimated_value'], data['purchase_total'], data['items_without_price']) == ('0.00', '0.00', 0)
+
+
+def test_collection_value_sums_estimates_and_known_purchase_prices(ps2):
+    collection = Collection.objects.create(user=make_user(), name='PS2')
+    priced = add_item(collection, ps2, 'Okami')
+    priced.estimated_price = Decimal('24.50')
+    priced.purchase_price = Decimal('12.00')
+    priced.save()
+    without_estimate = add_item(collection, ps2, 'Gran Turismo 4')
+    without_estimate.purchase_price = Decimal('7.25')
+    without_estimate.save()
+
+    data = list_collections(collection.user).data[0]
+    assert (data['estimated_value'], data['purchase_total'], data['items_without_price']) == ('24.50', '19.25', 1)
+
+    detail = client_for(collection.user).get(detail_url(collection.id)).data
+    assert (detail['estimated_value'], detail['purchase_total'], detail['items_without_price']) == ('24.50', '19.25', 1)
 
 
 def test_user_without_collections_gets_empty_list():

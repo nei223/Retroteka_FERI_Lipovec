@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import client from '../api/client'
 import CollectionCard from '../components/CollectionCard'
 import NewCollectionDialog from '../components/NewCollectionDialog'
+import { formatEuro } from '../components/CollectionItems'
 
 export default function MyCollectionsPage() {
   const [collections, setCollections] = useState(null)
@@ -54,6 +55,36 @@ export default function MyCollectionsPage() {
       )}
 
       {!collections && !failed && <p className="text-gray-500">Loading…</p>}
+
+      {collections && (
+        <section aria-labelledby="collection-summary" className="mb-6 rounded-lg border border-gray-300 bg-white p-5">
+          <h2 id="collection-summary" className="mb-4 text-xl font-semibold">Collection summary</h2>
+          <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <dt className="text-xs font-semibold tracking-wide text-gray-600 uppercase">Collections</dt>
+              <dd className="text-2xl font-semibold">{collections.length}</dd>
+            </div>
+            <div>
+              <dt className="text-xs font-semibold tracking-wide text-gray-600 uppercase">Items</dt>
+              <dd className="text-2xl font-semibold">
+                {collections.reduce((total, collection) => total + collection.item_count, 0)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-semibold tracking-wide text-gray-600 uppercase">Estimated value</dt>
+              <dd className="text-2xl font-semibold">
+                {formatEuro(collections.reduce((total, collection) => total + Number(collection.estimated_value), 0))}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-semibold tracking-wide text-gray-600 uppercase">Purchase total</dt>
+              <dd className="text-2xl font-semibold">
+                {formatEuro(collections.reduce((total, collection) => total + Number(collection.purchase_total), 0))}
+              </dd>
+            </div>
+          </dl>
+        </section>
+      )}
 
       {collections?.length === 0 && <p className="text-gray-500">You have no collections yet.</p>}
 
