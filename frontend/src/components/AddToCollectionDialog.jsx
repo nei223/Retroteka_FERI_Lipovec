@@ -77,8 +77,9 @@ export default function AddToCollectionDialog({ game, preferredPlatformId, onClo
         try {
           await client.delete(`/wishlist/${wishedItem.id}/`)
           onWishlistRemoved?.(wishedItem.id)
-        } catch {
+        } catch (error) {
           // The collection copy was saved; leave the wish in place if its removal fails.
+          console.warn('Collection copy was saved, but wishlist removal failed.', error)
         }
       }
       onAdded(collections.find((collection) => String(collection.id) === values.collection))
