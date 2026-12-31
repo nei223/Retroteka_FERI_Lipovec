@@ -13,7 +13,6 @@ afterEach(() => {
 describe('CompareCollectionsDialog', () => {
   it('lets the collector choose a collection and shows all three comparison groups', async () => {
     const user = userEvent.setup()
-main
     client.get.mockResolvedValueOnce({ data: [{ id: 3, name: 'Mine' }] }).mockResolvedValueOnce({
       data: {
         mine: { id: 3, name: 'Mine' },
