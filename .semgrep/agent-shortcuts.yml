@@ -5,12 +5,18 @@ rules:
     message: Empty except/pass hides an error. Handle it or raise a clear exception.
     pattern-either:
       - pattern: |
+          try:
+            ...
           except $EXCEPTION:
             pass
       - pattern: |
+          try:
+            ...
           except $EXCEPTION as $ERROR:
             pass
       - pattern: |
+          try:
+            ...
           except:
             pass
   - id: retroteka.not-implemented
