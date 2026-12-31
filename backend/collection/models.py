@@ -63,3 +63,22 @@ class CollectionItem(models.Model):
 
     def __str__(self):
         return f'{self.game} ({self.platform}, {self.region})'
+
+
+class WishlistItem(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='wishlist_items')
+    game = models.ForeignKey(Game, on_delete=models.PROTECT, related_name='wishlist_items')
+    platform = models.ForeignKey(Platform, on_delete=models.PROTECT, related_name='wishlist_items')
+    region = models.CharField(max_length=10, choices=Region.choices, blank=True)
+    condition = models.CharField(max_length=10, choices=Condition.choices, blank=True)
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'game', 'platform'], name='unique_user_wishlist_release'),
+        ]
+        ordering = ['-created_at', 'id']
+
+    def __str__(self):
+        return f'{self.game} ({self.platform}) wanted by {self.user}'

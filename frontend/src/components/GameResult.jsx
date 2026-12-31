@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 
-export default function GameResult({ game, onAdd, addedTo }) {
+export default function GameResult({ game, onAdd, onWishlist, addedTo }) {
+  const wishlist = game.wishlist ?? []
   const details = [
     game.release_year,
     game.genres.join(', '),
@@ -36,6 +37,15 @@ export default function GameResult({ game, onAdd, addedTo }) {
             ))}
           </ul>
         )}
+        {wishlist.length > 0 && (
+          <ul aria-label="On wishlist" className="mt-2 flex flex-wrap gap-2">
+            {wishlist.map((item) => (
+              <li key={item.id} className="rounded-xl border border-gray-500 px-3 py-0.5 text-sm">
+                On wishlist Â· {item.platform.abbreviation || item.platform.name}
+              </li>
+            ))}
+          </ul>
+        )}
         {addedTo && (
           <p role="status" className="mt-1 text-sm">
             Added to{' '}
@@ -45,15 +55,27 @@ export default function GameResult({ game, onAdd, addedTo }) {
           </p>
         )}
       </div>
-      {onAdd && (
-        <div className="basis-full sm:basis-auto sm:shrink-0 sm:self-center">
-          <button
-            type="button"
-            onClick={() => onAdd(game)}
-            className="rounded-md bg-gray-800 px-3 py-2 font-medium whitespace-nowrap text-white hover:bg-gray-700"
-          >
-            + Add to collection
-          </button>
+      {(onAdd || onWishlist) && (
+        <div className="flex basis-full flex-wrap gap-2 sm:basis-auto sm:shrink-0 sm:self-center">
+          {onWishlist && (
+            <button
+              type="button"
+              onClick={() => onWishlist(game)}
+              disabled={wishlist.length === game.platforms.length}
+              className="rounded-md border border-gray-300 bg-white px-3 py-2 font-medium whitespace-nowrap hover:bg-gray-100 disabled:opacity-70"
+            >
+              {wishlist.length > 0 ? '✓ On wishlist' : '+ Wishlist'}
+            </button>
+          )}
+          {onAdd && (
+            <button
+              type="button"
+              onClick={() => onAdd(game)}
+              className="rounded-md bg-gray-800 px-3 py-2 font-medium whitespace-nowrap text-white hover:bg-gray-700"
+            >
+              + Add to collection
+            </button>
+          )}
         </div>
       )}
     </li>

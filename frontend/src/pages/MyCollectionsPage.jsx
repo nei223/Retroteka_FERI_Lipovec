@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import client from '../api/client'
 import CollectionCard from '../components/CollectionCard'
 import NewCollectionDialog from '../components/NewCollectionDialog'
@@ -6,6 +7,8 @@ import { formatEuro } from '../components/CollectionItems'
 
 export default function MyCollectionsPage() {
   const [collections, setCollections] = useState(null)
+  const [wishlistCount, setWishlistCount] = useState(null)
+  const [wishlistFailed, setWishlistFailed] = useState(false)
   const [failed, setFailed] = useState(false)
   const [creating, setCreating] = useState(false)
 
@@ -19,8 +22,19 @@ export default function MyCollectionsPage() {
     }
   }
 
+  async function loadWishlistCount() {
+    setWishlistFailed(false)
+    try {
+      const response = await client.get('/wishlist/')
+      setWishlistCount(response.data.length)
+    } catch {
+      setWishlistFailed(true)
+    }
+  }
+
   useEffect(() => {
     loadCollections()
+    loadWishlistCount()
   }, [])
 
   function handleCreated() {
@@ -54,6 +68,8 @@ export default function MyCollectionsPage() {
         </div>
       )}
 
+      {wishlistFailed && <p role="alert" className="mb-4 text-sm">Could not load your wishlist.</p>}
+
       {!collections && !failed && <p className="text-gray-500">Loading…</p>}
 
       {collections && (
@@ -86,10 +102,15 @@ export default function MyCollectionsPage() {
         </section>
       )}
 
-      {collections?.length === 0 && <p className="text-gray-500">You have no collections yet.</p>}
-
-      {collections?.length > 0 && (
+      {collections && (
         <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <li>
+            <Link to="/wishlist" className="flex h-full flex-col rounded-lg border border-gray-300 bg-white p-5 hover:border-gray-500 focus:ring-2 focus:ring-gray-400 focus:outline-none">
+              <span className="mb-4 text-sm font-semibold tracking-wide text-gray-600 uppercase">Wishlist</span>
+              <span className="text-2xl font-semibold">{wishlistCount ?? '…'}</span>
+              <span className="mt-1 text-gray-600">games wanted</span>
+            </Link>
+          </li>
           {collections.map((collection) => (
             <CollectionCard key={collection.id} collection={collection} />
           ))}

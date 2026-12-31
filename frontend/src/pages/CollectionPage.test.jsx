@@ -149,3 +149,70 @@ describe('CollectionPage CSV export', () => {
     expect(screen.getByRole('button', { name: 'Export CSV' })).toBeEnabled()
   })
 })
+
+describe('CollectionPage filters', () => {
+  it('restores URL filters after load and updates the result count when a chip is removed', async () => {
+    const user = userEvent.setup()
+    const collection = {
+      ...emptyCollection,
+      items: [
+        {
+          id: 1,
+          game: { id: 11, title: 'Okami', cover_url: '' },
+          platform: { id: 2, name: 'PlayStation 2', abbreviation: 'PS2' },
+          region: 'pal', region_label: 'PAL', condition: 'cib', condition_label: 'Complete in box',
+          purchase_price: null, estimated_price: null,
+        },
+        {
+          id: 2,
+          game: { id: 12, title: 'Gran Turismo 4', cover_url: '' },
+          platform: { id: 2, name: 'PlayStation 2', abbreviation: 'PS2' },
+          region: 'ntsc_u', region_label: 'NTSC-U', condition: 'loose', condition_label: 'Loose',
+          purchase_price: null, estimated_price: null,
+        },
+      ],
+    }
+    client.get.mockResolvedValueOnce({ data: collection })
+    render(
+      <MemoryRouter initialEntries={['/collections/7?platform=2&region=pal']}>
+        <Routes>
+          <Route path="/collections/:id" element={<CollectionPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Showing 1 of 2 items')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Okami' })).toHaveLength(2)
+    expect(screen.queryByRole('link', { name: 'Gran Turismo 4' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Remove region filter: PAL' }))
+
+    expect(await screen.findByText('Showing 2 of 2 items')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Gran Turismo 4' })).toHaveLength(2)
+  })
+
+  it('shows a clear empty state when active filters match no items', async () => {
+    client.get.mockResolvedValueOnce({
+      data: {
+        ...emptyCollection,
+        items: [{
+          id: 1,
+          game: { id: 11, title: 'Okami', cover_url: '' },
+          platform: { id: 2, name: 'PlayStation 2', abbreviation: 'PS2' },
+          region: 'pal', region_label: 'PAL', condition: 'cib', condition_label: 'Complete in box',
+          purchase_price: null, estimated_price: null,
+        }],
+      },
+    })
+    render(
+      <MemoryRouter initialEntries={['/collections/7?condition=new']}>
+        <Routes>
+          <Route path="/collections/:id" element={<CollectionPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('No items match the selected filters')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove condition filter: new' })).toBeInTheDocument()
+  })
+})

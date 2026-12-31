@@ -9,7 +9,7 @@ from games.models import Game, GameRelease, Platform
 from pricing.serializers import PriceCheckSerializer
 from pricing.services import can_refresh_price, clear_price_checks, price_difference
 
-from .models import Collection, CollectionItem
+from .models import Collection, CollectionItem, WishlistItem
 
 DUPLICATE_NAME = 'You already have a collection with this name'
 HIDDEN_CANNOT_BE_PUBLIC = 'A collection hidden by a moderator cannot be made public.'
@@ -101,6 +101,52 @@ class ItemPlatformSerializer(serializers.ModelSerializer):
     class Meta:
         model = Platform
         fields = ['id', 'name', 'abbreviation']
+
+
+class WishlistItemSerializer(serializers.ModelSerializer):
+    game = serializers.PrimaryKeyRelatedField(queryset=Game.objects.all())
+    platform = serializers.PrimaryKeyRelatedField(queryset=Platform.objects.filter(is_supported=True))
+
+    class Meta:
+        model = WishlistItem
+        fields = ['id', 'game', 'platform', 'region', 'condition', 'notes', 'created_at']
+        read_only_fields = ['id', 'created_at']
+        extra_kwargs = {'notes': {'max_length': 1000}}
+
+    def validate(self, attrs):
+        game = attrs['game']
+        platform = attrs['platform']
+        user = self.context['request'].user
+        if not GameRelease.objects.filter(game=game, platform=platform, platform__is_supported=True).exists():
+            raise serializers.ValidationError({'platform': ['Select a platform the game was released on.']})
+        if WishlistItem.objects.filter(user=user, game=game, platform=platform).exists():
+            raise serializers.ValidationError({'detail': ['This game and platform are already on your wishlist.']})
+        return attrs
+
+    def create(self, validated_data):
+        return WishlistItem.objects.create(user=self.context['request'].user, **validated_data)
+
+    def to_representation(self, item):
+        return {
+            'id': item.id,
+            'game': ItemGameSerializer(item.game).data,
+            'platform': ItemPlatformSerializer(item.platform).data,
+            'region': item.region,
+            'region_label': item.get_region_display() if item.region else '',
+            'condition': item.condition,
+            'condition_label': item.get_condition_display() if item.condition else '',
+            'notes': item.notes,
+            'created_at': item.created_at,
+        }
+
+
+class ComparisonItemSerializer(serializers.ModelSerializer):
+    game = ItemGameSerializer(read_only=True)
+    platform = ItemPlatformSerializer(read_only=True)
+
+    class Meta:
+        model = CollectionItem
+        fields = ['game', 'platform']
 
 
 class CollectionItemSerializer(serializers.ModelSerializer):

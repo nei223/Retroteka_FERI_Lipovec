@@ -23,7 +23,7 @@ function initialPlatform(game, preferredPlatformId) {
   return ids.includes(String(preferredPlatformId)) ? String(preferredPlatformId) : ''
 }
 
-export default function AddToCollectionDialog({ game, preferredPlatformId, onClose, onAdded }) {
+export default function AddToCollectionDialog({ game, preferredPlatformId, onClose, onAdded, onWishlistRemoved }) {
   const dialog = useRef(null)
   const [collections, setCollections] = useState(null)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -72,6 +72,15 @@ export default function AddToCollectionDialog({ game, preferredPlatformId, onClo
         purchase_price: price === '' ? null : price,
         notes: values.notes,
       })
+      const wishedItem = game.wishlist?.find((item) => String(item.platform.id) === values.platform)
+      if (wishedItem && window.confirm(`${game.title} is on your wishlist for this platform. Remove it from your wishlist?`)) {
+        try {
+          await client.delete(`/wishlist/${wishedItem.id}/`)
+          onWishlistRemoved?.(wishedItem.id)
+        } catch {
+          // The collection copy was saved; leave the wish in place if its removal fails.
+        }
+      }
       onAdded(collections.find((collection) => String(collection.id) === values.collection))
     } catch (error) {
       if (error.response?.status === 400) {

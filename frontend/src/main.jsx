@@ -12,6 +12,7 @@ import NotFoundPage from './pages/NotFoundPage'
 import PublicCollectionPage from './pages/PublicCollectionPage'
 import PublicCollectionsPage from './pages/PublicCollectionsPage'
 import SearchPage from './pages/SearchPage'
+import WishlistPage from './pages/WishlistPage'
 import './index.css'
 
 createRoot(document.getElementById('root')).render(
@@ -27,6 +28,7 @@ createRoot(document.getElementById('root')).render(
             <Route path="/public/:id" element={<PublicCollectionPage />} />
             <Route element={<ProtectedRoute />}>
               <Route path="/collections" element={<MyCollectionsPage />} />
+              <Route path="/wishlist" element={<WishlistPage />} />
               <Route path="/collections/:id" element={<CollectionPage />} />
               <Route path="/items/:id" element={<ItemPage />} />
             </Route>
