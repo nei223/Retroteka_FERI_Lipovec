@@ -19,10 +19,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
           cache: pip
@@ -39,7 +39,7 @@ jobs:
         run: ruff check . --select E4,E7,E9,F
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
           cache: npm
@@ -59,10 +59,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
           cache: pip
@@ -77,7 +77,7 @@ jobs:
         run: python -m compileall -q .
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
           cache: npm
@@ -101,14 +101,14 @@ jobs:
             -C backend .
 
       - name: Upload frontend build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: frontend-build
           path: frontend/dist/
           retention-days: 7
 
       - name: Upload backend package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: backend-build
           path: backend-source.tar.gz
@@ -135,7 +135,7 @@ jobs:
             -o docker-images.tar
 
       - name: Upload Docker images
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: docker-images
           path: docker-images.tar
@@ -173,11 +173,11 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       # Backend tests
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
           cache: pip
@@ -196,7 +196,7 @@ jobs:
 
       - name: Upload backend coverage report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: backend-coverage-report
           path: backend/coverage.xml
@@ -205,7 +205,7 @@ jobs:
 
       # Frontend tests
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
           cache: npm
@@ -221,13 +221,205 @@ jobs:
 
       - name: Upload frontend coverage report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: frontend-coverage-report
           path: frontend/coverage/lcov.info
           retention-days: 7
           if-no-files-found: ignore
 
+      - name: Prepare E2E database
+        if: github.event_name == 'pull_request'
+        working-directory: backend
+        run: |
+          python manage.py migrate --noinput
+          python manage.py loaddata platforms
+          python manage.py shell -c "from django.utils import timezone; from games.models import Game, GameRelease, Platform; p = Platform.objects.filter(is_supported=True).order_by('generation', 'name').first(); g, _ = Game.objects.update_or_create(igdb_id=2147483000, defaults={'title': 'E2E Retroteka Fixture', 'synced_at': timezone.now()}); GameRelease.objects.get_or_create(game=g, platform=p)"
+
+      - name: Start backend for E2E
+        if: github.event_name == 'pull_request'
+        working-directory: backend
+        run: nohup python manage.py runserver 0.0.0.0:8000 >/tmp/retroteka-e2e-backend.log 2>&1 &
+
+      - name: Install Playwright browser
+        if: github.event_name == 'pull_request'
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Run E2E tests
+        if: github.event_name == 'pull_request'
+        working-directory: frontend
+        run: npm run test:e2e
+
+      - name: Upload failed E2E videos and report
+        if: failure() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-playwright-failures
+          path: |
+            frontend/test-results/
+            frontend/playwright-report/
+            /tmp/retroteka-e2e-backend.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  megalinter:
+    name: MegaLinter
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Run MegaLinter
+        uses: oxsecurity/megalinter@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MEGALINTER_CONFIG: .mega-linter.yml
+
+      - name: Upload MegaLinter reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: megalinter-reports
+          path: |
+            megalinter-reports/
+            mega-linter.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  agent-scan:
+    name: Agent configuration security scan
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      config_changed: ${{ steps.filter.outputs.agent_config }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Detect agent configuration changes
+        uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590 # v3.0.3
+        id: filter
+        with:
+          filters: |
+            agent_config:
+              - 'SKILL.md'
+              - 'AGENTS.md'
+              - '**/SKILL.md'
+              - '**/AGENTS.md'
+              - '.mcp.json'
+              - '.github/mcp.json'
+
+      - name: Set up Python
+        if: steps.filter.outputs.agent_config == 'true'
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+
+      - name: Install SkillTotal
+        if: steps.filter.outputs.agent_config == 'true'
+        run: python -m pip install skilltotal==1.77.0
+
+      - name: Scan agent configuration files
+        if: steps.filter.outputs.agent_config == 'true'
+        shell: bash
+        run: |
+          mapfile -d '' files < <(
+            find . -type f \( -name 'SKILL.md' -o -name 'AGENTS.md' -o -name '.mcp.json' \
+              -o \( -name '*.json' -path '*/.github/mcp.json' \) \) \
+              -not -path './.git/*' \
+              -not -path '*/node_modules/*' \
+              -not -path '*/.venv/*' \
+              -not -path '*/dist/*' \
+              -print0
+          )
+
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "No agent configuration files found."
+            exit 0
+          fi
+
+          for file in "${files[@]}"; do
+            echo "Scanning $file"
+            skilltotal scan "$file" --fail-on high
+          done
+
+
+  report-pr-results:
+    name: Report PR checks
+    runs-on: ubuntu-latest
+    needs:
+      - lint
+      - build
+      - test
+      - megalinter
+      - agent-scan
+    if: always() && github.event_name == 'pull_request'
+    permissions:
+      actions: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Comment check results on pull request
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        env:
+          LINT_RESULT: ${{ needs.lint.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          TEST_RESULT: ${{ needs.test.result }}
+          MEGALINTER_RESULT: ${{ needs.megalinter.result }}
+          AGENT_SCAN_RESULT: ${{ needs.agent-scan.result }}
+          AGENT_CONFIG_CHANGED: ${{ needs.agent-scan.outputs.config_changed }}
+        with:
+          script: |
+            const rows = [
+              ['Lint', process.env.LINT_RESULT],
+              ['Build', process.env.BUILD_RESULT],
+              ['Backend, frontend and E2E tests', process.env.TEST_RESULT],
+              ['MegaLinter, Semgrep and Trivy', process.env.MEGALINTER_RESULT],
+              ['Pregled konfiguracije agentov', process.env.AGENT_CONFIG_CHANGED === 'true' ? process.env.AGENT_SCAN_RESULT : 'ni sprememb konfiguracij'],
+            ];
+            const table = rows.map(([name, result]) => `| ${name} | ${result} |`).join('\n');
+
+            const { data } = await github.rest.actions.listWorkflowRunArtifacts({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+            const artifact = data.artifacts.find((item) => item.name === 'e2e-playwright-failures');
+            const artifactLink = artifact
+              ? `\n\nE2E videi in poročilo: [workflow artifacts](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}#artifacts)`
+              : '';
+
+            const body = `## CI/CD rezultati\n\n| Preverjanje | Rezultat |\n| --- | --- |\n${table}\n\n[Odpri workflow](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})${artifactLink}\n\n<!-- retroteka-ci-results -->`;
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const previous = comments.find((comment) => comment.body?.includes('<!-- retroteka-ci-results -->'));
+            const params = {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body,
+            };
+
+            if (previous) {
+              await github.rest.issues.updateComment({ ...params, comment_id: previous.id });
+            } else {
+              await github.rest.issues.createComment(params);
+            }
   deploy:
     name: Deploy
     runs-on: ubuntu-latest
@@ -247,7 +439,7 @@ jobs:
 
     steps:
       - name: Download Docker images
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: docker-images
           path: ./docker-images

@@ -71,7 +71,7 @@ class LogoutView(APIView):
         try:
             RefreshToken(serializer.validated_data['refresh']).blacklist()
         except TokenError:
-            pass
+            return Response(status=status.HTTP_204_NO_CONTENT)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

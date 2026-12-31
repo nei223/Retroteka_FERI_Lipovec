@@ -1,0 +1,22 @@
+ENABLE_LINTERS:
+  - JAVASCRIPT_ES
+  - PYTHON_RUFF
+  - COPYPASTE_JSCPD
+  - REPOSITORY_SEMGREP
+  - REPOSITORY_TRIVY
+
+VALIDATE_ALL_CODEBASE: false
+SHOW_ELAPSED_TIME: true
+PRINT_ALPACA: false
+FLAVOR: cupcake
+PYTHON_RUFF_CLI_LINT_MODE: list_of_files
+PYTHON_RUFF_ARGUMENTS: --extend-select C901
+REPOSITORY_SEMGREP_RULESETS:
+  - p/python
+  - p/javascript
+  - p/react
+  - p/owasp-top-ten
+  - .semgrep/agent-shortcuts.yml
+REPOSITORY_TRIVY_ARGUMENTS: --scanners vuln --pkg-types library --severity HIGH,CRITICAL
+COPYPASTE_JSCPD_ARGUMENTS: --threshold 3
+FILEIO_REPORTER: false
