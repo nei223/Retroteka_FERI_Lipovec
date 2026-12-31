@@ -213,6 +213,6 @@ describe('CollectionPage filters', () => {
     )
 
     expect(await screen.findByText('No items match the selected filters')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Remove condition filter: new' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove condition filter: New / sealed' })).toBeInTheDocument()
   })
 })
