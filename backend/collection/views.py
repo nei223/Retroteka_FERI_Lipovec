@@ -5,7 +5,7 @@ from django.utils import timezone
 from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, ValidationError
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from pricing.services import can_refresh_price, fetch_price
@@ -13,16 +13,18 @@ from games.models import GameRelease
 
 from .csv_export import collection_csv_filename, render_collection_csv
 from .csv_import import CSVImportError, csv_template, import_values, parse_resolutions, parse_upload, prepare_preview
-from .models import Collection, CollectionItem
+from .models import Collection, CollectionItem, WishlistItem
 from .permissions import MODERATION_ROLES, CanHideCollection, CanUnhideCollection, IsCollectionOwner, IsItemOwner
 from .serializers import (
     CollectionDetailSerializer,
     CollectionListSerializer,
     CollectionSerializer,
+    ComparisonItemSerializer,
     ItemDetailSerializer,
     ItemSerializer,
     PublicCollectionDetailSerializer,
     PublicCollectionSerializer,
+    WishlistItemSerializer,
     collection_totals,
 )
 
@@ -173,8 +175,26 @@ class ItemViewSet(
         return Response(self.get_serializer(item).data)
 
 
+class WishlistItemViewSet(
+    mixins.CreateModelMixin,
+    mixins.DestroyModelMixin,
+    mixins.ListModelMixin,
+    viewsets.GenericViewSet,
+):
+    permission_classes = [IsAuthenticated]
+    serializer_class = WishlistItemSerializer
+    http_method_names = ['get', 'post', 'delete', 'head', 'options']
+
+    def get_queryset(self):
+        return WishlistItem.objects.filter(user=self.request.user).select_related('game', 'platform')
+
+
 class PublicPageSerializer(serializers.Serializer):
     page = serializers.IntegerField(min_value=1, default=1)
+
+
+class CompareCollectionSerializer(serializers.Serializer):
+    collection_id = serializers.IntegerField(min_value=1)
 
 
 class PublicCollectionViewSet(viewsets.ReadOnlyModelViewSet):
@@ -217,6 +237,51 @@ class PublicCollectionViewSet(viewsets.ReadOnlyModelViewSet):
             'count': collections.count(),
             'page': page,
             'results': self.get_serializer(collections[offset:offset + PUBLIC_PAGE_SIZE], many=True).data,
+        })
+
+    @action(detail=True, methods=['get'], permission_classes=[IsAuthenticated])
+    def compare(self, request, pk=None):
+        params = CompareCollectionSerializer(data=request.query_params)
+        params.is_valid(raise_exception=True)
+        theirs = Collection.objects.filter(
+            pk=pk, user__is_active=True, is_public=True, is_hidden=False,
+        ).select_related('user').first()
+        if theirs is None or theirs.user_id == request.user.id:
+            raise NotFound('Collection not found')
+        mine = Collection.objects.filter(pk=params.validated_data['collection_id'], user=request.user).first()
+        if mine is None:
+            raise NotFound('Collection not found')
+
+        mine_items = {
+            (item.game_id, item.platform_id): item
+            for item in CollectionItem.objects.filter(collection=mine).select_related('game', 'platform')
+        }
+        their_items = {
+            (item.game_id, item.platform_id): item
+            for item in CollectionItem.objects.filter(collection=theirs).select_related('game', 'platform')
+        }
+        common_keys = mine_items.keys() & their_items.keys()
+        only_mine_keys = mine_items.keys() - their_items.keys()
+        only_theirs_keys = their_items.keys() - mine_items.keys()
+
+        def serialize(items, keys):
+            ordered = sorted(keys, key=lambda key: (items[key].game.title.casefold(), items[key].platform.name.casefold()))
+            return ComparisonItemSerializer([items[key] for key in ordered], many=True).data
+
+        in_both = serialize(mine_items, common_keys)
+        only_mine = serialize(mine_items, only_mine_keys)
+        only_theirs = serialize(their_items, only_theirs_keys)
+        return Response({
+            'mine': {'id': mine.id, 'name': mine.name},
+            'theirs': {'id': theirs.id, 'name': theirs.name, 'owner': theirs.user.username},
+            'in_both': in_both,
+            'only_mine': only_mine,
+            'only_theirs': only_theirs,
+            'counts': {
+                'in_both': len(in_both),
+                'only_mine': len(only_mine),
+                'only_theirs': len(only_theirs),
+            },
         })
 
     @action(detail=True, methods=['post'], permission_classes=[CanHideCollection])

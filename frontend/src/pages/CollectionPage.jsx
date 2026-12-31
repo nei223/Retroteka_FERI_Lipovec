@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import client from '../api/client'
 import { VisibilityLabel } from '../components/CollectionCard'
 import CollectionItems from '../components/CollectionItems'
+import CollectionFilters, { filterCollectionItems } from '../components/CollectionFilters'
 
 import CsvImportDialog from '../components/CsvImportDialog'
 import DeleteCollectionDialog from '../components/DeleteCollectionDialog'
@@ -65,6 +66,7 @@ export default function CollectionPage() {
   const [exportFailed, setExportFailed] = useState(false)
   const [importing, setImporting] = useState(false)
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const loadCollection = useCallback(async () => {
     setStatus('loading')
@@ -135,6 +137,27 @@ export default function CollectionPage() {
     )
   }
 
+  const filters = {
+    platform: searchParams.get('platform') ?? '',
+    region: searchParams.get('region') ?? '',
+    condition: searchParams.get('condition') ?? '',
+  }
+  const filteredItems = filterCollectionItems(collection.items, filters)
+
+  function changeFilter(name, value) {
+    const next = new URLSearchParams(searchParams)
+    if (name === 'clear') {
+      next.delete('platform')
+      next.delete('region')
+      next.delete('condition')
+    } else if (value) {
+      next.set(name, value)
+    } else {
+      next.delete(name)
+    }
+    setSearchParams(next, { replace: true })
+  }
+
   return (
     <div>
       <nav aria-label="Breadcrumb" className="mb-2 text-gray-500">
@@ -198,15 +221,26 @@ export default function CollectionPage() {
         </p>
       )}
 
-      {collection.items.length > 0 ? (
-        <CollectionItems items={collection.items} />
-      ) : (
+      <CollectionFilters items={collection.items} filters={filters} onChange={changeFilter} />
+
+      {collection.items.length === 0 ? (
         <div className="rounded-lg border border-dashed border-gray-400 py-12 text-center">
           <p className="mb-4 text-lg">This collection is empty</p>
           <Link to="/" className="rounded-md bg-gray-800 px-4 py-2 font-medium text-white hover:bg-gray-700">
             Add game
           </Link>
         </div>
+      ) : filteredItems.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-gray-400 py-12 text-center text-lg">
+          No items match the selected filters
+        </p>
+      ) : (
+        <>
+          <p role="status" className="mb-2 text-sm text-gray-600">
+            Showing {filteredItems.length} of {collection.items.length} items
+          </p>
+          <CollectionItems items={filteredItems} />
+        </>
       )}
 
       {editing && (

@@ -29,6 +29,11 @@ export default function Layout() {
                 My collections
               </NavLink>
             )}
+            {user && (
+              <NavLink to="/wishlist" className={navLinkClass}>
+                Wishlist
+              </NavLink>
+            )}
             <NavLink to="/public" className={navLinkClass}>
               Public collections
             </NavLink>

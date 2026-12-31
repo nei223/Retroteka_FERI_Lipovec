@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import client from '../api/client'
 import AddToCollectionDialog from '../components/AddToCollectionDialog'
+import AddToWishlistDialog from '../components/AddToWishlistDialog'
 import GameResult from '../components/GameResult'
 import Pagination from '../components/Pagination'
 import PlatformSelect from '../components/PlatformSelect'
@@ -20,6 +21,7 @@ export default function SearchPage() {
   const latestRequest = useRef(0)
   const { user } = useAuth()
   const [addingGame, setAddingGame] = useState(null)
+  const [wishlistingGame, setWishlistingGame] = useState(null)
   const [addedTo, setAddedTo] = useState({})
 
   async function runSearch(query, searchPlatform, page) {
@@ -117,6 +119,7 @@ export default function SearchPage() {
                 key={game.id}
                 game={game}
                 onAdd={user ? setAddingGame : undefined}
+                onWishlist={user ? setWishlistingGame : undefined}
                 addedTo={addedTo[game.id]}
               />
             ))}
@@ -140,6 +143,31 @@ export default function SearchPage() {
           onAdded={(collection) => {
             setAddedTo({ ...addedTo, [addingGame.id]: collection })
             setAddingGame(null)
+          }}
+          onWishlistRemoved={(wishId) => {
+            setResult((current) => ({
+              ...current,
+              results: current.results.map((game) => ({
+                ...game,
+                wishlist: (game.wishlist ?? []).filter((item) => item.id !== wishId),
+              })),
+            }))
+          }}
+        />
+      )}
+
+      {wishlistingGame && (
+        <AddToWishlistDialog
+          game={wishlistingGame}
+          onClose={() => setWishlistingGame(null)}
+          onAdded={(item) => {
+            setResult((current) => ({
+              ...current,
+              results: current.results.map((game) => game.id === item.game.id
+                ? { ...game, wishlist: [...(game.wishlist ?? []), item] }
+                : game),
+            }))
+            setWishlistingGame(null)
           }}
         />
       )}
