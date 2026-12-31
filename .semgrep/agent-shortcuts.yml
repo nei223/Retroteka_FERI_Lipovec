@@ -1,0 +1,27 @@
+rules:
+  - id: retroteka.empty-except-pass
+    languages: [python]
+    severity: ERROR
+    message: Empty except/pass hides an error. Handle it or raise a clear exception.
+    pattern: |
+      except ...:
+        pass
+  - id: retroteka.not-implemented
+    languages: [python]
+    severity: ERROR
+    message: Remove unfinished NotImplementedError before merging.
+    pattern: raise NotImplementedError(...)
+  - id: retroteka.empty-javascript-catch
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Empty catch blocks hide failures. Handle or rethrow the error.
+    pattern: catch ($ERROR) { }
+  - id: retroteka.skipped-vitest
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Remove test.skip/test.only before merging.
+    pattern-either:
+      - pattern: test.skip(...)
+      - pattern: it.skip(...)
+      - pattern: test.only(...)
+      - pattern: it.only(...)

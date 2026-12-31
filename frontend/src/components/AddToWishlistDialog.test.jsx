@@ -26,8 +26,8 @@ describe('AddToWishlistDialog', () => {
   it('adds a game and platform with optional details', async () => {
     const user = userEvent.setup()
     const onAdded = vi.fn()
-    HTMLDialogElement.prototype.showModal = vi.fn()
-    HTMLDialogElement.prototype.close = vi.fn()
+    HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute('open', '') }
+    HTMLDialogElement.prototype.close = function close() { this.removeAttribute('open') }
     client.post.mockResolvedValue({ data: { id: 41, game: { id: 8 }, platform: { id: 2 } } })
     render(<AddToWishlistDialog game={game} onClose={vi.fn()} onAdded={onAdded} />)
 

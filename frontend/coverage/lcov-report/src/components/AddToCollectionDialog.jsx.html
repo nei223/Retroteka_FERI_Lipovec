@@ -25,28 +25,28 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/64</span>
+                <span class='fraction'>0/70</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>0/39</span>
+                <span class='fraction'>0/43</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>0/27</span>
+                <span class='fraction'>0/28</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/60</span>
+                <span class='fraction'>0/65</span>
             </div>
         
             
@@ -387,7 +387,16 @@
 <a name='L322'></a><a href='#L322'>322</a>
 <a name='L323'></a><a href='#L323'>323</a>
 <a name='L324'></a><a href='#L324'>324</a>
-<a name='L325'></a><a href='#L325'>325</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L325'></a><a href='#L325'>325</a>
+<a name='L326'></a><a href='#L326'>326</a>
+<a name='L327'></a><a href='#L327'>327</a>
+<a name='L328'></a><a href='#L328'>328</a>
+<a name='L329'></a><a href='#L329'>329</a>
+<a name='L330'></a><a href='#L330'>330</a>
+<a name='L331'></a><a href='#L331'>331</a>
+<a name='L332'></a><a href='#L332'>332</a>
+<a name='L333'></a><a href='#L333'>333</a>
+<a name='L334'></a><a href='#L334'>334</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -457,6 +466,15 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -736,7 +754,7 @@ function <span class="fstat-no" title="function not covered" >initialPlatform(g<
 <span class="cstat-no" title="statement not covered" >  return ids.includes(String(preferredPlatformId)) ? String(preferredPlatformId) : ''</span>
 }
 &nbsp;
-export default function <span class="fstat-no" title="function not covered" >AddToCollectionDialog({</span> game, preferredPlatformId, onClose, onAdded }) {
+export default function <span class="fstat-no" title="function not covered" >AddToCollectionDialog({</span> game, preferredPlatformId, onClose, onAdded, onWishlistRemoved }) {
   const dialog = <span class="cstat-no" title="statement not covered" >useRef(null)</span>
   const [collections, setCollections] = <span class="cstat-no" title="statement not covered" >useState(null)</span>
   const [loadFailed, setLoadFailed] = <span class="cstat-no" title="statement not covered" >useState(false)</span>
@@ -785,6 +803,15 @@ export default function <span class="fstat-no" title="function not covered" >Add
         purchase_price: price === '' ? null : price,
         notes: values.notes,
       })
+      const wishedItem = <span class="cstat-no" title="statement not covered" >game.wishlist?.<span class="fstat-no" title="function not covered" >find((i</span>tem) =&gt; <span class="cstat-no" title="statement not covered" >String(item.platform.id) === values.platform)</span></span>
+<span class="cstat-no" title="statement not covered" >      if (wishedItem &amp;&amp; window.confirm(`${game.title} is on your wishlist for this platform. Remove it from your wishlist?`)) {</span>
+<span class="cstat-no" title="statement not covered" >        try {</span>
+<span class="cstat-no" title="statement not covered" >          await client.delete(`/wishlist/${wishedItem.id}/`)</span>
+<span class="cstat-no" title="statement not covered" >          onWishlistRemoved?.(wishedItem.id)</span>
+        } catch {
+          // The collection copy was saved; leave the wish in place if its removal fails.
+        }
+      }
 <span class="cstat-no" title="statement not covered" >      onAdded(collections.<span class="fstat-no" title="function not covered" >find((c</span>ollection) =&gt; <span class="cstat-no" title="statement not covered" >String(collection.id) === values.collection)</span>)</span>
     } catch (error) {
 <span class="cstat-no" title="statement not covered" >      if (error.response?.status === 400) {</span>
@@ -1042,7 +1069,7 @@ export default function <span class="fstat-no" title="function not covered" >Add
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-12-06T12:21:11.585Z
+                at 2026-12-31T13:47:11.350Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

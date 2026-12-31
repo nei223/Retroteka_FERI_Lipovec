@@ -25,28 +25,28 @@
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/5</span>
+                <span class='fraction'>0/8</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>0/12</span>
+                <span class='fraction'>0/25</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>0/4</span>
+                <span class='fraction'>0/6</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">0% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/5</span>
+                <span class='fraction'>0/8</span>
             </div>
         
             
@@ -124,9 +124,32 @@
 <a name='L59'></a><a href='#L59'>59</a>
 <a name='L60'></a><a href='#L60'>60</a>
 <a name='L61'></a><a href='#L61'>61</a>
-<a name='L62'></a><a href='#L62'>62</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L62'></a><a href='#L62'>62</a>
+<a name='L63'></a><a href='#L63'>63</a>
+<a name='L64'></a><a href='#L64'>64</a>
+<a name='L65'></a><a href='#L65'>65</a>
+<a name='L66'></a><a href='#L66'>66</a>
+<a name='L67'></a><a href='#L67'>67</a>
+<a name='L68'></a><a href='#L68'>68</a>
+<a name='L69'></a><a href='#L69'>69</a>
+<a name='L70'></a><a href='#L70'>70</a>
+<a name='L71'></a><a href='#L71'>71</a>
+<a name='L72'></a><a href='#L72'>72</a>
+<a name='L73'></a><a href='#L73'>73</a>
+<a name='L74'></a><a href='#L74'>74</a>
+<a name='L75'></a><a href='#L75'>75</a>
+<a name='L76'></a><a href='#L76'>76</a>
+<a name='L77'></a><a href='#L77'>77</a>
+<a name='L78'></a><a href='#L78'>78</a>
+<a name='L79'></a><a href='#L79'>79</a>
+<a name='L80'></a><a href='#L80'>80</a>
+<a name='L81'></a><a href='#L81'>81</a>
+<a name='L82'></a><a href='#L82'>82</a>
+<a name='L83'></a><a href='#L83'>83</a>
+<a name='L84'></a><a href='#L84'>84</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -165,6 +188,16 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -176,6 +209,17 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -187,7 +231,8 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import { Link } from 'react-router'
 &nbsp;
-export default function <span class="fstat-no" title="function not covered" >GameResult({</span> game, onAdd, addedTo }) {
+export default function <span class="fstat-no" title="function not covered" >GameResult({</span> game, onAdd, onWishlist, addedTo }) {
+  const wishlist = <span class="cstat-no" title="statement not covered" >game.wishlist ?? []</span>
   const details = <span class="cstat-no" title="statement not covered" >[</span>
     game.release_year,
     game.genres.join(', '),
@@ -223,6 +268,15 @@ export default function <span class="fstat-no" title="function not covered" >Gam
             ))}
           &lt;/ul&gt;
         )}
+        {wishlist.length &gt; 0 &amp;&amp; (
+          &lt;ul aria-label="On wishlist" className="mt-2 flex flex-wrap gap-2"&gt;
+            {wishlist.<span class="fstat-no" title="function not covered" >map((i</span>tem) =&gt; (
+<span class="cstat-no" title="statement not covered" >              &lt;li key={item.id} className="rounded-xl border border-gray-500 px-3 py-0.5 text-sm"&gt;</span>
+                On wishlist Â· {item.platform.abbreviation || item.platform.name}
+              &lt;/li&gt;
+            ))}
+          &lt;/ul&gt;
+        )}
         {addedTo &amp;&amp; (
           &lt;p role="status" className="mt-1 text-sm"&gt;
             Added to{' '}
@@ -232,15 +286,27 @@ export default function <span class="fstat-no" title="function not covered" >Gam
           &lt;/p&gt;
         )}
       &lt;/div&gt;
-      {onAdd &amp;&amp; (
-        &lt;div className="basis-full sm:basis-auto sm:shrink-0 sm:self-center"&gt;
-          &lt;button
-            type="button"
-<span class="fstat-no" title="function not covered" >            onClick={() =&gt; <span class="cstat-no" title="statement not covered" >o</span>nAdd(game)}</span>
-            className="rounded-md bg-gray-800 px-3 py-2 font-medium whitespace-nowrap text-white hover:bg-gray-700"
-          &gt;
-            + Add to collection
-          &lt;/button&gt;
+      {(onAdd || onWishlist) &amp;&amp; (
+        &lt;div className="flex basis-full flex-wrap gap-2 sm:basis-auto sm:shrink-0 sm:self-center"&gt;
+          {onWishlist &amp;&amp; (
+            &lt;button
+              type="button"
+<span class="fstat-no" title="function not covered" >              onClick={() =&gt; <span class="cstat-no" title="statement not covered" >o</span>nWishlist(game)}</span>
+              disabled={wishlist.length === game.platforms.length}
+              className="rounded-md border border-gray-300 bg-white px-3 py-2 font-medium whitespace-nowrap hover:bg-gray-100 disabled:opacity-70"
+            &gt;
+              {wishlist.length &gt; 0 ? '✓ On wishlist' : '+ Wishlist'}
+            &lt;/button&gt;
+          )}
+          {onAdd &amp;&amp; (
+            &lt;button
+              type="button"
+<span class="fstat-no" title="function not covered" >              onClick={() =&gt; <span class="cstat-no" title="statement not covered" >o</span>nAdd(game)}</span>
+              className="rounded-md bg-gray-800 px-3 py-2 font-medium whitespace-nowrap text-white hover:bg-gray-700"
+            &gt;
+              + Add to collection
+            &lt;/button&gt;
+          )}
         &lt;/div&gt;
       )}
     &lt;/li&gt;
@@ -253,7 +319,7 @@ export default function <span class="fstat-no" title="function not covered" >Gam
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-12-06T12:21:11.585Z
+                at 2026-12-31T13:47:11.350Z
             </div>
         <script src="../../prettify.js"></script>
         <script>
