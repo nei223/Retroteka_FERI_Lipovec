@@ -8,15 +8,12 @@ vi.mock('../api/client', () => ({ default: { get: vi.fn() } }))
 
 afterEach(() => {
   vi.clearAllMocks()
-  delete HTMLDialogElement.prototype.showModal
-  delete HTMLDialogElement.prototype.close
 })
 
 describe('CompareCollectionsDialog', () => {
   it('lets the collector choose a collection and shows all three comparison groups', async () => {
     const user = userEvent.setup()
-    HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute('open', '') }
-    HTMLDialogElement.prototype.close = function close() { this.removeAttribute('open') }
+main
     client.get.mockResolvedValueOnce({ data: [{ id: 3, name: 'Mine' }] }).mockResolvedValueOnce({
       data: {
         mine: { id: 3, name: 'Mine' },
