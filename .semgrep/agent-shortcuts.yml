@@ -3,9 +3,16 @@ rules:
     languages: [python]
     severity: ERROR
     message: Empty except/pass hides an error. Handle it or raise a clear exception.
-    pattern: |
-      except ...:
-        pass
+    pattern-either:
+      - pattern: |
+          except $EXCEPTION:
+            pass
+      - pattern: |
+          except $EXCEPTION as $ERROR:
+            pass
+      - pattern: |
+          except:
+            pass
   - id: retroteka.not-implemented
     languages: [python]
     severity: ERROR

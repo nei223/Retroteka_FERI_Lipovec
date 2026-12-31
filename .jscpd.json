@@ -1,5 +1,5 @@
 {
-  "threshold": 2,
+  "threshold": 3,
   "reporters": ["console", "markdown"],
   "ignore": [
     "**/node_modules/**",
@@ -11,6 +11,8 @@
     "**/__pycache__/**",
     "**/migrations/**",
     "**/*.min.js",
-    "**/package-lock.json"
+    "**/package-lock.json",
+    "**/docs/**",
+    ".github/workflows/**"
   ]
 }

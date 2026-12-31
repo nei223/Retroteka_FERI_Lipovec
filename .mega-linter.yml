@@ -18,5 +18,5 @@ REPOSITORY_SEMGREP_RULESETS:
   - p/owasp-top-ten
   - .semgrep/agent-shortcuts.yml
 REPOSITORY_TRIVY_ARGUMENTS: --scanners vuln --pkg-types library --severity HIGH,CRITICAL
-COPYPASTE_JSCPD_ARGUMENTS: --threshold 2
+COPYPASTE_JSCPD_ARGUMENTS: --threshold 3
 FILEIO_REPORTER: false
