@@ -1,0 +1,503 @@
+
+name: CI/CD
+
+on:
+  pull_request:
+    branches:
+      - main
+  merge_group:
+    types:
+      - checks_requested
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          pip install -r requirements.txt
+          pip install "ruff>=0.11,<1.0"
+
+      - name: Run Ruff
+        working-directory: backend
+        run: ruff check . --select E4,E7,E9,F
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run ESLint
+        working-directory: frontend
+        run: npm run lint
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: pip install -r requirements.txt
+
+      - name: Compile backend
+        working-directory: backend
+        run: python -m compileall -q .
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build frontend
+        working-directory: frontend
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+        run: npm run build
+
+      - name: Package backend
+        run: |
+          tar -czf backend-source.tar.gz \
+            --exclude='.ruff_cache' \
+            --exclude='__pycache__' \
+            -C backend .
+
+      - name: Upload frontend build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: frontend-build
+          path: frontend/dist/
+          retention-days: 7
+
+      - name: Upload backend package
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: backend-build
+          path: backend-source.tar.gz
+          retention-days: 7
+
+      - name: Build backend Docker image
+        run: |
+          docker build \
+            -t retroteka-backend:${{ github.sha }} \
+            ./backend
+
+      - name: Build frontend Docker image
+        run: |
+          docker build \
+            --build-arg VITE_API_URL="${{ vars.VITE_API_URL }}" \
+            -t retroteka-frontend:${{ github.sha }} \
+            ./frontend
+
+      - name: Save Docker images
+        run: |
+          docker save \
+            retroteka-backend:${{ github.sha }} \
+            retroteka-frontend:${{ github.sha }} \
+            -o docker-images.tar
+
+      - name: Upload Docker images
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: docker-images
+          path: docker-images.tar
+          retention-days: 7
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: retroteka
+          POSTGRES_USER: retroteka
+          POSTGRES_PASSWORD: retroteka
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U retroteka -d retroteka"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DJANGO_SECRET_KEY: ci-test-secret-key-at-least-32-characters-long
+      DJANGO_DEBUG: "True"
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      CORS_ALLOWED_ORIGINS: http://localhost:5173
+      POSTGRES_DB: retroteka
+      POSTGRES_USER: retroteka
+      POSTGRES_PASSWORD: retroteka
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      # Backend tests
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: pip install -r requirements-dev.txt
+
+      - name: Run backend tests with coverage
+        working-directory: backend
+        run: |
+          pytest --cov=. \
+            --cov-report=xml:coverage.xml \
+            --cov-report=term
+
+      - name: Upload backend coverage report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: backend-coverage-report
+          path: backend/coverage.xml
+          retention-days: 7
+          if-no-files-found: ignore
+
+      # Frontend tests
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run frontend tests with coverage
+        working-directory: frontend
+        run: npm run test:coverage
+
+      - name: Upload frontend coverage report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: frontend-coverage-report
+          path: frontend/coverage/lcov.info
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Prepare E2E database
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        working-directory: backend
+        run: |
+          python manage.py migrate --noinput
+          python manage.py loaddata platforms
+          python manage.py shell -c "from django.utils import timezone; from games.models import Game, GameRelease, Platform; p = Platform.objects.filter(is_supported=True).order_by('generation', 'name').first(); g, _ = Game.objects.update_or_create(igdb_id=2147483000, defaults={'title': 'E2E Retroteka Fixture', 'synced_at': timezone.now()}); GameRelease.objects.get_or_create(game=g, platform=p)"
+
+      - name: Start backend for E2E
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        working-directory: backend
+        run: nohup python manage.py runserver 0.0.0.0:8000 >/tmp/retroteka-e2e-backend.log 2>&1 &
+
+      - name: Install Playwright browser
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Run E2E tests
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        working-directory: frontend
+        run: npm run test:e2e
+
+      - name: Upload failed E2E videos and report
+        if: failure() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-playwright-failures
+          path: |
+            frontend/test-results/
+            frontend/playwright-report/
+            /tmp/retroteka-e2e-backend.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  megalinter:
+    name: MegaLinter
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Run MegaLinter
+        uses: oxsecurity/megalinter@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MEGALINTER_CONFIG: .mega-linter.yml
+
+      - name: Upload MegaLinter reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: megalinter-reports
+          path: |
+            megalinter-reports/
+            mega-linter.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  agent-scan:
+    name: Agent configuration security scan
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      config_changed: ${{ steps.filter.outputs.agent_config }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Detect agent configuration changes
+        uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590 # v3.0.3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          filters: |
+            agent_config:
+              - 'SKILL.md'
+              - 'AGENTS.md'
+              - '**/SKILL.md'
+              - '**/AGENTS.md'
+              - '.mcp.json'
+              - '.github/mcp.json'
+
+      - name: Set up Python
+        if: steps.filter.outputs.agent_config == 'true' || github.event_name == 'merge_group'
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+
+      - name: Install SkillTotal
+        if: steps.filter.outputs.agent_config == 'true' || github.event_name == 'merge_group'
+        run: python -m pip install skilltotal==1.77.0
+
+      - name: Scan agent configuration files
+        if: steps.filter.outputs.agent_config == 'true' || github.event_name == 'merge_group'
+        shell: bash
+        run: |
+          mapfile -d '' files < <(
+            find . -type f \( -name 'SKILL.md' -o -name 'AGENTS.md' -o -name '.mcp.json' \
+              -o \( -name '*.json' -path '*/.github/mcp.json' \) \) \
+              -not -path './.git/*' \
+              -not -path '*/node_modules/*' \
+              -not -path '*/.venv/*' \
+              -not -path '*/dist/*' \
+              -print0
+          )
+
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "No agent configuration files found."
+            exit 0
+          fi
+
+          for file in "${files[@]}"; do
+            echo "Scanning $file"
+            skilltotal scan "$file" --fail-on high
+          done
+
+
+  report-pr-results:
+    name: Report PR checks
+    runs-on: ubuntu-latest
+    needs:
+      - lint
+      - build
+      - test
+      - megalinter
+      - agent-scan
+    if: always() && github.event_name == 'pull_request'
+    permissions:
+      actions: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Comment check results on pull request
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        env:
+          LINT_RESULT: ${{ needs.lint.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          TEST_RESULT: ${{ needs.test.result }}
+          MEGALINTER_RESULT: ${{ needs.megalinter.result }}
+          AGENT_SCAN_RESULT: ${{ needs.agent-scan.result }}
+          AGENT_CONFIG_CHANGED: ${{ needs.agent-scan.outputs.config_changed }}
+        with:
+          script: |
+            const rows = [
+              ['Lint', process.env.LINT_RESULT],
+              ['Build', process.env.BUILD_RESULT],
+              ['Backend, frontend and E2E tests', process.env.TEST_RESULT],
+              ['MegaLinter, Semgrep and Trivy', process.env.MEGALINTER_RESULT],
+              ['Pregled konfiguracije agentov', process.env.AGENT_CONFIG_CHANGED === 'true' ? process.env.AGENT_SCAN_RESULT : 'ni sprememb konfiguracij'],
+            ];
+            const table = rows.map(([name, result]) => `| ${name} | ${result} |`).join('\n');
+
+            const { data } = await github.rest.actions.listWorkflowRunArtifacts({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.runId,
+            });
+            const artifact = data.artifacts.find((item) => item.name === 'e2e-playwright-failures');
+            const artifactLink = artifact
+              ? `\n\nE2E videi in poročilo: [workflow artifacts](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}#artifacts)`
+              : '';
+
+            const body = `## CI/CD rezultati\n\n| Preverjanje | Rezultat |\n| --- | --- |\n${table}\n\n[Odpri workflow](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})${artifactLink}\n\n<!-- retroteka-ci-results -->`;
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+            const previous = comments.find((comment) => comment.body?.includes('<!-- retroteka-ci-results -->'));
+            const params = {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body,
+            };
+
+            if (previous) {
+              await github.rest.issues.updateComment({ ...params, comment_id: previous.id });
+            } else {
+              await github.rest.issues.createComment(params);
+            }
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    needs:
+      - lint
+      - build
+      - test
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    environment:
+      name: production
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Download Docker images
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: docker-images
+          path: ./docker-images
+
+      - name: Load Docker images
+        run: docker load -i ./docker-images/docker-images.tar
+
+      - name: Log in to GitHub Container Registry
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io \
+            -u "${{ github.actor }}" \
+            --password-stdin
+
+      - name: Tag and push Docker images
+        run: |
+          IMAGE_PREFIX="ghcr.io/${GITHUB_REPOSITORY,,}"
+
+          docker tag retroteka-backend:${{ github.sha }} \
+            "$IMAGE_PREFIX/backend:${{ github.sha }}"
+
+          docker tag retroteka-frontend:${{ github.sha }} \
+            "$IMAGE_PREFIX/frontend:${{ github.sha }}"
+
+          docker push "$IMAGE_PREFIX/backend:${{ github.sha }}"
+          docker push "$IMAGE_PREFIX/frontend:${{ github.sha }}"
+
+      - name: Trigger Render backend deployment
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_BACKEND_DEPLOY_HOOK }}
+        run: |
+          test -n "$RENDER_DEPLOY_HOOK" || {
+            echo "Missing RENDER_BACKEND_DEPLOY_HOOK secret"
+            exit 1
+          }
+
+          IMAGE_URL="ghcr.io/${GITHUB_REPOSITORY,,}/backend:${GITHUB_SHA}"
+
+          curl --fail --silent --show-error --get \
+            --data-urlencode "imgURL=$IMAGE_URL" \
+            "$RENDER_DEPLOY_HOOK"
+
+      - name: Trigger Render frontend deployment
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_FRONTEND_DEPLOY_HOOK }}
+        run: |
+          test -n "$RENDER_DEPLOY_HOOK" || {
+            echo "Missing RENDER_FRONTEND_DEPLOY_HOOK secret"
+            exit 1
+          }
+
+          IMAGE_URL="ghcr.io/${GITHUB_REPOSITORY,,}/frontend:${GITHUB_SHA}"
+
+          curl --fail --silent --show-error --get \
+            --data-urlencode "imgURL=$IMAGE_URL" \
+            "$RENDER_DEPLOY_HOOK"
