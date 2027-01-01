@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import client from '../api/client'
 import { VisibilityLabel } from '../components/CollectionCard'
 import CollectionItems from '../components/CollectionItems'
+import CollectionValue from '../components/CollectionValue'
 import CollectionFilters, { filterCollectionItems } from '../components/CollectionFilters'
 
 import CsvImportDialog from '../components/CsvImportDialog'
@@ -214,6 +215,9 @@ export default function CollectionPage() {
         </div>
       </div>
 
+      <section aria-label="Collection value" className="mb-6 rounded-lg border border-gray-300 bg-white p-5">
+        <CollectionValue collection={collection} showPurchase />
+      </section>
 
       {exportFailed && (
         <p role="alert" className="mb-4 rounded-md border border-dashed border-gray-500 p-3">

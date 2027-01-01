@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import client from '../api/client'
@@ -18,6 +18,9 @@ const emptyCollection = {
   description: '',
   is_public: false,
   is_hidden: false,
+  estimated_value: '0.00',
+  items_without_price: 0,
+  purchase_total: '0.00',
   items: [],
 }
 const NativeURL = globalThis.URL
@@ -29,6 +32,34 @@ function mockObjectUrls(createObjectURL, revokeObjectURL) {
   }
   vi.stubGlobal('URL', MockURL)
 }
+
+describe('CollectionPage value summary', () => {
+  it('shows estimated value, unpriced item count, and the owner purchase total', async () => {
+    const collection = {
+      ...emptyCollection,
+      estimated_value: '125.50',
+      items_without_price: 2,
+      purchase_total: '75.00',
+    }
+    await renderCollectionPage(collection)
+
+    const summary = within(screen.getByRole('region', { name: 'Collection value' }))
+    expect(summary.getByText('Estimated value')).toBeInTheDocument()
+    expect(summary.getByText('€125.50')).toBeInTheDocument()
+    expect(summary.getByText('Items without a price')).toBeInTheDocument()
+    expect(summary.getByText('2')).toBeInTheDocument()
+    expect(summary.getByText('Purchase total')).toBeInTheDocument()
+    expect(summary.getByText('€75.00')).toBeInTheDocument()
+  })
+
+  it('shows zero totals and no unpriced items for an empty collection', async () => {
+    await renderCollectionPage()
+
+    const summary = within(screen.getByRole('region', { name: 'Collection value' }))
+    expect(summary.getAllByText('€0.00')).toHaveLength(2)
+    expect(summary.getByText('0')).toBeInTheDocument()
+  })
+})
 
 async function renderCollectionPage(collection = emptyCollection) {
   client.get.mockResolvedValueOnce({ data: collection })
