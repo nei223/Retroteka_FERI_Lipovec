@@ -1,3 +1,4 @@
+
 # Retroteka Agent Guide
 
 ## 1. Project overview
@@ -91,12 +92,82 @@ npm run build
 - Do not run `git push --force` or destructive commands.
 - Preserve the user's local changes. Inspect `git status` before editing, avoid overwriting unrelated work, and never discard or reset user changes.
 - Do not commit or push unless the user explicitly asks.
+- Never approve your own pull request, remove the `needs-human` label yourself, or bypass branch protection, required reviews, CI, or merge queue.
 
 ## 7. Mandatory verification
 
-Before completing code changes, run backend lint and backend tests, plus frontend lint, frontend tests, and frontend build using the commands above. Report any command that fails, including its relevant output. If a check cannot be run, say so and why. Never claim a test or check passed unless it was actually run successfully.
+Before completing code changes, run backend lint and backend tests, plus frontend lint, frontend tests, and frontend build using the commands above.
+
+Report any command that fails, including its relevant output. If a check cannot be run, say so and why. Never claim a test or check passed unless it was actually run successfully.
 
 ## 8. Git workflow
 
 - Do project work on a dedicated feature branch; keep changes focused and suitable for a pull request targeting `main`.
+- Open one pull request per issue and link it using `Closes #<issue-number>`.
 - Do not merge a pull request yourself. Leave review and merge to the user or designated maintainer.
+
+## 9. Issue handling and implementation scope
+
+These instructions apply both to the AI agent implementing an issue and to the separate agent reviewing the pull request.
+
+Before starting work:
+
+- Read the issue description and all relevant comments.
+- Check the Issue Type and labels.
+- Read relevant project documentation and existing specifications.
+- Identify acceptance criteria and expected behavior.
+- If a key requirement is missing, document the ambiguity in the pull request and state any necessary assumption. Do not invent production behavior.
+
+### Scope based on issue type and size
+
+- `Bug` or `Task` with the `size:small` label: make the smallest change that resolves the issue and run the relevant targeted checks and tests. Do not expand the scope.
+- `Bug` or `Task` with the `size:large` label: publish a short implementation plan and list of checks in an issue or pull request comment before making changes. Implement in steps and run the stated checks.
+- `Feature`: prepare a `spec`, `plan`, and `tasks` before implementation and publish them in the pull request. Keep them concise for `size:small`; break `size:large` work into smaller verifiable steps. Human approval is mandatory regardless of size.
+- If the size label is missing, or both `size:small` and `size:large` are present, ask the maintainer for clarification or document the ambiguity in the pull request. Do not guess the size.
+
+Always follow the existing architecture, documentation, and project conventions. Add or update tests when required by the change. Do not introduce new dependencies without justification.
+
+## 10. Pull request and independent review
+
+- Open one pull request for one issue and link it using `Closes #<issue-number>`.
+- The review must be performed by a separate reviewer role or agent that did not implement the changes.
+- The reviewer must check correctness, security, regressions, acceptance criteria coverage, and CI results.
+- The reviewer must leave concrete comments describing any problems and the required corrections.
+- Do not approve a pull request while unresolved issues or requested changes remain.
+- The implementation agent may address review comments in at most three repair rounds.
+- After the third unsuccessful repair attempt, stop automatic changes, add the `needs-human` label to the pull request, and document what remains unresolved.
+- Every change made in response to a review must pass CI again and be reviewed again by the independent reviewer.
+- Approval must apply to the latest version of the pull request. An approval of an earlier version does not count after further changes.
+
+## 11. Merge policy
+
+Automatic merging is allowed only when **all** of the following conditions are met:
+
+1. The Issue Type is `Bug` or `Task`.
+2. The issue has the `size:small` label.
+3. An independent reviewer has approved the latest version without unresolved comments or requested changes.
+4. All required CI checks and merge queue checks have passed.
+5. The pull request does not have the `needs-human` label.
+6. The pull request does not modify sensitive files or security-related configuration.
+
+Human approval is mandatory for:
+
+- Every `Feature`.
+- Every issue labeled `size:large`.
+- Every pull request labeled `needs-human`.
+- Every pull request that modifies agent instructions or configuration, including `AGENTS.md`, `SKILL.md`, `.mcp.json`, and `.github/mcp.json`.
+- Every pull request that modifies GitHub Actions workflows or pipeline configuration under `.github/workflows/**`.
+- Any other security-sensitive configuration or file.
+
+Automatic merging is prohibited for these sensitive changes, even when CI and the independent review pass.
+
+The agent must never:
+
+- Approve its own pull request.
+- Remove the `needs-human` label to enable automatic merging.
+- Bypass branch protection.
+- Bypass required reviews or CI checks.
+- Bypass the merge queue.
+- Merge a pull request when human approval is required.
+
+The final merge decision remains with the user or designated maintainer whenever the policy requires human approval.

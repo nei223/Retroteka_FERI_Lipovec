@@ -5,6 +5,9 @@ on:
   pull_request:
     branches:
       - main
+  merge_group:
+    types:
+      - checks_requested
   push:
     branches:
       - main
@@ -229,7 +232,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Prepare E2E database
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         working-directory: backend
         run: |
           python manage.py migrate --noinput
@@ -237,22 +240,22 @@ jobs:
           python manage.py shell -c "from django.utils import timezone; from games.models import Game, GameRelease, Platform; p = Platform.objects.filter(is_supported=True).order_by('generation', 'name').first(); g, _ = Game.objects.update_or_create(igdb_id=2147483000, defaults={'title': 'E2E Retroteka Fixture', 'synced_at': timezone.now()}); GameRelease.objects.get_or_create(game=g, platform=p)"
 
       - name: Start backend for E2E
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         working-directory: backend
         run: nohup python manage.py runserver 0.0.0.0:8000 >/tmp/retroteka-e2e-backend.log 2>&1 &
 
       - name: Install Playwright browser
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         working-directory: frontend
         run: npx playwright install --with-deps chromium
 
       - name: Run E2E tests
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         working-directory: frontend
         run: npm run test:e2e
 
       - name: Upload failed E2E videos and report
-        if: failure() && github.event_name == 'pull_request'
+        if: failure() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-playwright-failures
@@ -266,7 +269,8 @@ jobs:
   megalinter:
     name: MegaLinter
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
+
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     permissions:
       contents: read
       issues: write
@@ -297,7 +301,8 @@ jobs:
   agent-scan:
     name: Agent configuration security scan
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
+
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     permissions:
       contents: read
       pull-requests: read
@@ -308,6 +313,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Detect agent configuration changes
+        if: github.event_name == 'pull_request'
         uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590 # v3.0.3
         id: filter
         with:
@@ -321,17 +327,17 @@ jobs:
               - '.github/mcp.json'
 
       - name: Set up Python
-        if: steps.filter.outputs.agent_config == 'true'
+        if: steps.filter.outputs.agent_config == 'true' || github.event_name == 'merge_group'
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.12'
 
       - name: Install SkillTotal
-        if: steps.filter.outputs.agent_config == 'true'
+        if: steps.filter.outputs.agent_config == 'true' || github.event_name == 'merge_group'
         run: python -m pip install skilltotal==1.77.0
 
       - name: Scan agent configuration files
-        if: steps.filter.outputs.agent_config == 'true'
+        if: steps.filter.outputs.agent_config == 'true' || github.event_name == 'merge_group'
         shell: bash
         run: |
           mapfile -d '' files < <(
@@ -353,7 +359,6 @@ jobs:
             echo "Scanning $file"
             skilltotal scan "$file" --fail-on high
           done
-
 
   report-pr-results:
     name: Report PR checks
@@ -420,6 +425,7 @@ jobs:
             } else {
               await github.rest.issues.createComment(params);
             }
+
   deploy:
     name: Deploy
     runs-on: ubuntu-latest
