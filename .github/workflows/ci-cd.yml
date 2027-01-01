@@ -269,6 +269,7 @@ jobs:
   megalinter:
     name: MegaLinter
     runs-on: ubuntu-latest
+
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     permissions:
       contents: read
@@ -300,6 +301,7 @@ jobs:
   agent-scan:
     name: Agent configuration security scan
     runs-on: ubuntu-latest
+
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     permissions:
       contents: read
@@ -311,9 +313,9 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Detect agent configuration changes
+        if: github.event_name == 'pull_request'
         uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590 # v3.0.3
         id: filter
-        if: github.event_name == 'pull_request'
         with:
           filters: |
             agent_config:
@@ -357,7 +359,6 @@ jobs:
             echo "Scanning $file"
             skilltotal scan "$file" --fail-on high
           done
-
 
   report-pr-results:
     name: Report PR checks
@@ -424,6 +425,7 @@ jobs:
             } else {
               await github.rest.issues.createComment(params);
             }
+
   deploy:
     name: Deploy
     runs-on: ubuntu-latest

@@ -3,8 +3,10 @@ import { Link, useParams } from 'react-router'
 import client from '../api/client'
 import { VisibilityLabel } from '../components/CollectionCard'
 import { estimatedPrice } from '../components/CollectionItems'
+import CollectionValue from '../components/CollectionValue'
 import ModeratorBar from '../components/ModeratorBar'
 import { useAuth } from '../context/AuthContext'
+import CompareCollectionsDialog from '../components/CompareCollectionsDialog'
 
 function PublicItemCard({ item }) {
   const details = [item.platform.abbreviation || item.platform.name, item.region_label, item.condition_label]
@@ -34,6 +36,7 @@ export default function PublicCollectionPage() {
   const { user } = useAuth()
   const [collection, setCollection] = useState(null)
   const [status, setStatus] = useState('loading')
+  const [comparing, setComparing] = useState(false)
 
   const loadCollection = useCallback(async () => {
     setStatus('loading')
@@ -115,6 +118,16 @@ export default function PublicCollectionPage() {
         </p>
       )}
 
+      {user && !isOwner && !collection.is_hidden && (
+        <button
+          type="button"
+          onClick={() => setComparing(true)}
+          className="mt-4 rounded-md border border-gray-300 bg-white px-4 py-2 font-medium hover:bg-gray-100"
+        >
+          Compare with mine
+        </button>
+      )}
+
       <div className="my-6 flex flex-wrap items-center gap-x-10 gap-y-2">
         <div>
           <p className="text-xs font-semibold tracking-wide text-gray-600 uppercase">Items</p>
@@ -122,6 +135,10 @@ export default function PublicCollectionPage() {
         </div>
         <p className="text-gray-500 sm:pt-4">Purchase prices and notes are private to the owner</p>
       </div>
+
+      <section aria-label="Collection value" className="mb-6 rounded-lg border border-gray-300 bg-white p-5">
+        <CollectionValue collection={collection} />
+      </section>
 
       {collection.items.length > 0 ? (
         <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
@@ -134,6 +151,8 @@ export default function PublicCollectionPage() {
           This collection is empty
         </p>
       )}
+
+      {comparing && <CompareCollectionsDialog collection={collection} onClose={() => setComparing(false)} />}
     </div>
   )
 }

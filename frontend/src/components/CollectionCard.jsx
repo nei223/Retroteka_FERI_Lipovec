@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import CollectionValue from './CollectionValue'
 
 export function VisibilityLabel({ collection }) {
   if (collection.is_hidden) {
@@ -46,6 +47,9 @@ export default function CollectionCard({ collection }) {
 
       <p className="mt-auto text-xs font-semibold tracking-wide text-gray-600 uppercase">Items</p>
       <p className="text-2xl font-semibold">{collection.item_count}</p>
+      <div className="mt-4 border-t border-gray-200 pt-4">
+        <CollectionValue collection={collection} compact />
+      </div>
       </Link>
     </li>
   )

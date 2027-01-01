@@ -6,7 +6,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from collection.models import Collection, CollectionItem
+from collection.models import Collection, CollectionItem, WishlistItem
 from games import search
 from games.igdb import IGDBError
 from games.models import Game, Platform
@@ -257,6 +257,17 @@ def test_other_users_items_are_not_shown(igdb):
     assert logged_in(make_user()).get(reverse('game-search'), {'q': 'gran'}).data['results'][0]['owned'] == []
 
 
+def test_logged_in_search_shows_wishlist_platforms_but_not_other_users_wishes(igdb):
+    user = make_user()
+    [game] = save_games([igdb_game()])
+    WishlistItem.objects.create(user=user, game=game, platform=Platform.objects.get(igdb_id=PS2))
+    WishlistItem.objects.create(user=make_user('ana'), game=game, platform=Platform.objects.get(igdb_id=PS1))
+    igdb(games=[igdb_game()])
+    response = logged_in(user).get(reverse('game-search'), {'q': 'gran turismo'})
+    [result] = response.data['results']
+    assert [entry['platform']['abbreviation'] for entry in result['wishlist']] == ['PS2']
+
+
 def test_saved_data_results_also_show_ownership(igdb):
     user = make_user()
     [game] = save_games([igdb_game()])
@@ -279,4 +290,4 @@ def test_ownership_adds_one_query_for_the_whole_page(igdb):
             assert client.get(reverse('game-search'), {'q': 'igra'}).status_code == 200
         return len(context)
 
-    assert queries(logged_in(user)) - queries(APIClient()) == 1
+    assert queries(logged_in(user)) - queries(APIClient()) == 2
